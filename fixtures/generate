@@ -1,0 +1,39 @@
+#!/usr/bin/env node
+'use strict';
+
+// Builds the synthetic fixtures of spec section 5.2 from a seed, under the rules of
+// section 5.1. With no names it builds every fixture. Generated files are never
+// committed: the default output folder, fixtures/out, is ignored by git.
+//
+// Usage: node fixtures/generate [--seed <integer>] [--out <folder>] [name ...]
+//
+// --seed  default 1. The same seed gives the same bytes for every fixture.
+// --out   default fixtures/out. Each fixture goes to <out>/<name>/, which must not exist.
+// Exit 0 when every fixture is made, 1 on a failure, 2 on a usage error.
+
+const path = require('node:path');
+const { generate, DEFAULT_SEED, DEFAULT_OUT } = require('./lib/generate');
+
+function usage(message) {
+  console.error(`generate: ${message}`);
+  console.error('usage: generate [--seed <integer>] [--out <folder>] [name ...]');
+  process.exit(2);
+}
+
+const args = process.argv.slice(2);
+let seed = DEFAULT_SEED;
+let out = DEFAULT_OUT;
+const names = [];
+for (let i = 0; i < args.length; i++) {
+  if (args[i] === '--seed') seed = args[++i];
+  else if (args[i] === '--out') out = args[++i];
+  else if (args[i].startsWith('--')) usage(`unknown option ${args[i]}`);
+  else names.push(args[i]);
+}
+if (!/^\d+$/.test(seed || '')) usage('--seed needs a whole number');
+if (!out) usage('--out needs a folder');
+
+generate({ seed, out: path.resolve(out), names, log: (line) => console.log(line) }).catch((error) => {
+  console.error(`generate: ${error.message}`);
+  process.exit(1);
+});

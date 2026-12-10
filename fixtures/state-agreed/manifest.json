@@ -1,0 +1,228 @@
+{
+  "name": "state-agreed",
+  "holds": "Spec section 5.2: 25 documents for the agreed bundle, 61 pages, documents 21 and 25 single image-only scans at 300 DPI.",
+  "matter": {
+    "court": "IN THE STATE COURTS OF THE REPUBLIC OF SINGAPORE",
+    "caseNumber": "DC/OC 0000/2026 (synthetic)",
+    "title": "Alpha Synthetic Pte Ltd v Beta Synthetic Pte Ltd",
+    "claimant": "Alpha Synthetic Pte Ltd",
+    "defendant": "Beta Synthetic Pte Ltd",
+    "firm": "Example Firm (synthetic)"
+  },
+  "bundle": "agreed",
+  "scope": "Agreed as to authenticity only (synthetic)",
+  "documents": [
+    {
+      "file": "doc-01.pdf",
+      "description": "Letter from Alpha Synthetic Pte Ltd to Beta Synthetic Pte Ltd dated 2 March 2026",
+      "date": "2026-03-02",
+      "originalCopy": "Copy",
+      "pages": 1,
+      "kind": "letter"
+    },
+    {
+      "file": "doc-02.pdf",
+      "description": "Invoice from Alpha Synthetic Pte Ltd to Beta Synthetic Pte Ltd dated 3 March 2026",
+      "date": "2026-03-03",
+      "originalCopy": "Original",
+      "pages": 2,
+      "kind": "invoice"
+    },
+    {
+      "file": "doc-03.pdf",
+      "description": "Email from Beta Synthetic Pte Ltd to Alpha Synthetic Pte Ltd dated 4 March 2026",
+      "date": "2026-03-04",
+      "originalCopy": "Copy",
+      "pages": 3,
+      "kind": "email"
+    },
+    {
+      "file": "doc-04.pdf",
+      "description": "Minutes of site meeting dated 5 March 2026",
+      "date": "2026-03-05",
+      "originalCopy": "Original",
+      "pages": 4,
+      "kind": "minutes"
+    },
+    {
+      "file": "doc-05.pdf",
+      "description": "Letter from Beta Synthetic Pte Ltd to Alpha Synthetic Pte Ltd dated 6 March 2026",
+      "date": "2026-03-06",
+      "originalCopy": "Copy",
+      "pages": 1,
+      "kind": "letter"
+    },
+    {
+      "file": "doc-06.pdf",
+      "description": "Letter from Alpha Synthetic Pte Ltd to Beta Synthetic Pte Ltd dated 7 March 2026",
+      "date": "2026-03-07",
+      "originalCopy": "Original",
+      "pages": 2,
+      "kind": "letter"
+    },
+    {
+      "file": "doc-07.pdf",
+      "description": "Invoice from Alpha Synthetic Pte Ltd to Beta Synthetic Pte Ltd dated 8 March 2026",
+      "date": "2026-03-08",
+      "originalCopy": "Copy",
+      "pages": 3,
+      "kind": "invoice"
+    },
+    {
+      "file": "doc-08.pdf",
+      "description": "Email from Beta Synthetic Pte Ltd to Alpha Synthetic Pte Ltd dated 9 March 2026",
+      "date": "2026-03-09",
+      "originalCopy": "Original",
+      "pages": 4,
+      "kind": "email"
+    },
+    {
+      "file": "doc-09.pdf",
+      "description": "Minutes of site meeting dated 10 March 2026",
+      "date": "2026-03-10",
+      "originalCopy": "Copy",
+      "pages": 1,
+      "kind": "minutes"
+    },
+    {
+      "file": "doc-10.pdf",
+      "description": "Letter from Beta Synthetic Pte Ltd to Alpha Synthetic Pte Ltd dated 11 March 2026",
+      "date": "2026-03-11",
+      "originalCopy": "Original",
+      "pages": 2,
+      "kind": "letter"
+    },
+    {
+      "file": "doc-11.pdf",
+      "description": "Letter from Alpha Synthetic Pte Ltd to Beta Synthetic Pte Ltd dated 12 March 2026",
+      "date": "2026-03-12",
+      "originalCopy": "Copy",
+      "pages": 3,
+      "kind": "letter"
+    },
+    {
+      "file": "doc-12.pdf",
+      "description": "Invoice from Alpha Synthetic Pte Ltd to Beta Synthetic Pte Ltd dated 13 March 2026",
+      "date": "2026-03-13",
+      "originalCopy": "Original",
+      "pages": 4,
+      "kind": "invoice"
+    },
+    {
+      "file": "doc-13.pdf",
+      "description": "Email from Beta Synthetic Pte Ltd to Alpha Synthetic Pte Ltd dated 14 March 2026",
+      "date": "2026-03-14",
+      "originalCopy": "Copy",
+      "pages": 1,
+      "kind": "email"
+    },
+    {
+      "file": "doc-14.pdf",
+      "description": "Minutes of site meeting dated 15 March 2026",
+      "date": "2026-03-15",
+      "originalCopy": "Original",
+      "pages": 2,
+      "kind": "minutes"
+    },
+    {
+      "file": "doc-15.pdf",
+      "description": "Letter from Beta Synthetic Pte Ltd to Alpha Synthetic Pte Ltd dated 16 March 2026",
+      "date": "2026-03-16",
+      "originalCopy": "Copy",
+      "pages": 3,
+      "kind": "letter"
+    },
+    {
+      "file": "doc-16.pdf",
+      "description": "Letter from Alpha Synthetic Pte Ltd to Beta Synthetic Pte Ltd dated 17 March 2026",
+      "date": "2026-03-17",
+      "originalCopy": "Original",
+      "pages": 4,
+      "kind": "letter"
+    },
+    {
+      "file": "doc-17.pdf",
+      "description": "Invoice from Alpha Synthetic Pte Ltd to Beta Synthetic Pte Ltd dated 18 March 2026",
+      "date": "2026-03-18",
+      "originalCopy": "Copy",
+      "pages": 1,
+      "kind": "invoice"
+    },
+    {
+      "file": "doc-18.pdf",
+      "description": "Email from Beta Synthetic Pte Ltd to Alpha Synthetic Pte Ltd dated 19 March 2026",
+      "date": "2026-03-19",
+      "originalCopy": "Original",
+      "pages": 2,
+      "kind": "email"
+    },
+    {
+      "file": "doc-19.pdf",
+      "description": "Minutes of site meeting dated 20 March 2026",
+      "date": "2026-03-20",
+      "originalCopy": "Copy",
+      "pages": 3,
+      "kind": "minutes"
+    },
+    {
+      "file": "doc-20.pdf",
+      "description": "Letter from Beta Synthetic Pte Ltd to Alpha Synthetic Pte Ltd dated 21 March 2026",
+      "date": "2026-03-21",
+      "originalCopy": "Original",
+      "pages": 4,
+      "kind": "letter"
+    },
+    {
+      "file": "doc-21.pdf",
+      "description": "Scanned delivery order dated 22 March 2026",
+      "date": "2026-03-22",
+      "originalCopy": "Copy",
+      "pages": 1,
+      "kind": "scan",
+      "pageSpecs": [
+        {
+          "page": 1,
+          "scanDpi": 300
+        }
+      ]
+    },
+    {
+      "file": "doc-22.pdf",
+      "description": "Invoice from Alpha Synthetic Pte Ltd to Beta Synthetic Pte Ltd dated 23 March 2026",
+      "date": "2026-03-23",
+      "originalCopy": "Original",
+      "pages": 2,
+      "kind": "invoice"
+    },
+    {
+      "file": "doc-23.pdf",
+      "description": "Email from Beta Synthetic Pte Ltd to Alpha Synthetic Pte Ltd dated 24 March 2026",
+      "date": "2026-03-24",
+      "originalCopy": "Copy",
+      "pages": 3,
+      "kind": "email"
+    },
+    {
+      "file": "doc-24.pdf",
+      "description": "Minutes of site meeting dated 25 March 2026",
+      "date": "2026-03-25",
+      "originalCopy": "Original",
+      "pages": 4,
+      "kind": "minutes"
+    },
+    {
+      "file": "doc-25.pdf",
+      "description": "Scanned delivery order dated 26 March 2026",
+      "date": "2026-03-26",
+      "originalCopy": "Copy",
+      "pages": 1,
+      "kind": "scan",
+      "pageSpecs": [
+        {
+          "page": 1,
+          "scanDpi": 300
+        }
+      ]
+    }
+  ]
+}

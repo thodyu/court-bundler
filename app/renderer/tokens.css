@@ -1,0 +1,102 @@
+/* The design tokens of the interface (build issue 201, ruling 3), in the character of a
+   precision instrument: one typeface, near-monochrome greys, one signal colour
+   and an 8 px step. Every screen takes its colours, its sizes of type, its
+   family and its spacing from here, and no stylesheet names any of its own
+   (test/app/tokens.test.js). */
+
+/* Geist, the one font the app ships, from the file inside the app (ruling 4).
+   docs/fonts.md records it, and the licences screen lists it. */
+@font-face {
+  font-family: "Geist";
+  src: url("fonts/geist/Geist%5Bwght%5D.ttf") format("truetype");
+  font-weight: 100 900;
+  font-display: block;
+}
+
+:root {
+  /* Type. After Geist come Windows fonts for the scripts it does not hold:
+     Microsoft YaHei for Chinese and Nirmala UI for Tamil (ruling 5). */
+  --font-sans: "Geist", "Segoe UI", "Microsoft YaHei", "Nirmala UI", sans-serif;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-md: 13px;
+  --text-lg: 14px;
+  --text-xl: 17px;
+  --text-2xl: 20px;
+  --leading: 1.5;
+  --leading-snug: 1.4;
+  --leading-tight: 1.25;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-bold: 600;
+  --tracking-label: 0.06em;
+  --tracking-title: -0.01em;
+  --tracking-display: -0.02em;
+
+  /* Spacing, on an 8 px step with its half. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  /* Sizes of the shell. */
+  --rail-width: 248px;
+  --list-width: 440px;
+  --term-width: 136px;
+  --select-width: 208px;
+  --bar-height: 48px;
+  --head-height: 52px;
+  --status-height: 28px;
+  --control-height: 30px;
+  --control-height-sm: 24px;
+  --tag-height: 22px;
+  --radius: 6px;
+  --radius-sm: 4px;
+  --measure: 72ch;
+  --measure-wide: 104ch;
+
+  /* Sizes of the Bundle, Exhibit set and Data panel screens (build issue 203): the list of
+     saved inputs beside a form, the list of files that holds a SHA-256 on one
+     line and gives each file's size the same width, a field's term, and the
+     columns of a form's rows. */
+  --list-width-narrow: 232px;
+  --list-width-wide: 456px;
+  --size-width: 96px;
+  --field-term: 216px;
+  --field-width: 440px;
+  --date-width: 132px;
+  --choice-width: 98px;
+  --remove-width: 80px;
+  --rows-min-width: 720px;
+
+  /* Surfaces, from the window's ground to a hovered row. */
+  --surface-ground: #f7f7f8;
+  --surface-panel: #ffffff;
+  --surface-sunk: #fbfbfc;
+  --surface-hover: #f1f1f3;
+
+  /* Text: the first for what is read, the second for what supports it, the
+     third for a label. Each meets 4.5 to 1 on every surface. */
+  --ink: #0b0b0c;
+  --ink-2: #4e4e55;
+  --ink-3: #626269;
+
+  /* Lines. A dividing line is quiet. A control's boundary meets 3 to 1. */
+  --line: #e3e3e6;
+  --line-2: #cfcfd4;
+  --line-control: #85858c;
+
+  /* The primary button, and the text on it. */
+  --solid: #0b0b0c;
+  --solid-hover: #2e2e33;
+  --on-solid: #ffffff;
+
+  /* The one signal colour, kept for fail, and its wash. */
+  --signal: #c2410c;
+  --signal-wash: #fff3ed;
+
+  /* The focus ring. */
+  --focus: #0b0b0c;
+}

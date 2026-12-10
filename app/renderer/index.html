@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Court Bundler</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="check-report.css">
+<link rel="stylesheet" href="deadlines.css">
+<link rel="stylesheet" href="working-screens.css">
+<script src="views.js" defer></script>
+<script src="check-report.js" defer></script>
+<script src="deadlines.js" defer></script>
+<script src="working-screens.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div class="brand">
+      <svg id="logo-mark" class="mark" viewBox="0 0 17 20" width="17" height="20" aria-hidden="true" focusable="false">
+        <path class="paper" d="M1 0h12v1h1v16H1v-1H0V1h1z"/>
+        <path class="ink" d="M1 0h11v1h1v1H2v15H0V1h1z"/>
+        <path class="paper" d="M2 2h13v18H2z"/>
+        <path class="ink" d="M4 3h9v1h1v1H5v13h9v1h-1v1H4v-1H3V4h1z"/>
+        <path class="paper" d="M7 5h10v13H7z"/>
+        <path class="ink" d="M9 6h5v1h1v3h1v6h-1v1H9v-1H8V7h1z"/>
+        <path class="paper" d="M10 8h3v2h-3zM10 12h4v3h-4z"/>
+      </svg>
+      <h1>Court Bundler</h1>
+    </div>
+    <span class="sep" aria-hidden="true">/</span>
+    <p id="tagline">free, open-source and offline court bundles for Singapore litigation</p>
+    <div class="top-right">
+      <p id="release-marker">Public preview 0.1.0</p>
+      <p id="acting" aria-live="polite"></p>
+      <label for="acting-user">Act as</label>
+      <select id="acting-user" disabled></select>
+      <button type="button" id="switch-user" disabled>Switch user</button>
+    </div>
+  </div>
+</header>
+
+<nav id="rail" aria-label="Screens">
+  <ul>
+    <li>
+      <button type="button" id="show-matter" aria-controls="matter" aria-labelledby="rail-matter-name" aria-describedby="rail-matter-line" tabindex="0" aria-current="page">
+        <span id="rail-matter-name" class="rail-name">Matter</span>
+        <span id="rail-matter-line" class="rail-line">Choose a matter folder and see what it holds.</span>
+      </button>
+    </li>
+    <li>
+      <button type="button" id="show-bundle" aria-controls="bundle" aria-labelledby="rail-bundle-name" aria-describedby="rail-bundle-line" tabindex="-1">
+        <span id="rail-bundle-name" class="rail-name">Bundle</span>
+        <span id="rail-bundle-line" class="rail-line">Build an agreed or a disputed bundle with its index.</span>
+      </button>
+    </li>
+    <li>
+      <button type="button" id="show-check" aria-controls="check" aria-labelledby="rail-check-name" aria-describedby="rail-check-line" tabindex="-1">
+        <span id="rail-check-name" class="rail-name">Check report</span>
+        <span id="rail-check-line" class="rail-line">Check a bundle or an affidavit against the Practice Directions.</span>
+      </button>
+    </li>
+    <li>
+      <button type="button" id="show-exhibits" aria-controls="exhibits" aria-labelledby="rail-exhibits-name" aria-describedby="rail-exhibits-line" tabindex="-1">
+        <span id="rail-exhibits-name" class="rail-name">Exhibit set</span>
+        <span id="rail-exhibits-line" class="rail-line">Mark and divide the exhibits of an affidavit.</span>
+      </button>
+    </li>
+    <li>
+      <button type="button" id="show-deadlines" aria-controls="deadlines" aria-labelledby="rail-deadlines-name" aria-describedby="rail-deadlines-line" tabindex="-1">
+        <span id="rail-deadlines-name" class="rail-name">Deadlines</span>
+        <span id="rail-deadlines-line" class="rail-line">Propose court dates for a lawyer to confirm.</span>
+      </button>
+    </li>
+    <li>
+      <button type="button" id="show-panel" aria-controls="panel" aria-labelledby="rail-panel-name" aria-describedby="rail-panel-line" tabindex="-1">
+        <span id="rail-panel-name" class="rail-name">Data panel</span>
+        <span id="rail-panel-line" class="rail-line">See what the app wrote on this PC and what it blocked.</span>
+      </button>
+    </li>
+    <li>
+      <button type="button" id="show-licences" aria-controls="licences" tabindex="-1">Licences</button>
+    </li>
+  </ul>
+</nav>
+
+<div id="work">
+<div id="scroll">
+<main>
+  <section id="matter" aria-labelledby="matter-title">
+    <div class="work-h">
+      <h2 id="matter-title">Matter</h2>
+      <button type="button" id="choose-matter" class="solid">Choose matter folder</button>
+    </div>
+    <p id="plain-notice">Court Bundler is a free tool, not legal advice. Check every bundle, exhibit set and date before you file. It has no tie to the Singapore courts or the judiciary. The deadline proposer is in demo mode until a lawyer at your firm confirms its rules.</p>
+    <div class="panes">
+      <div class="list" role="region" aria-labelledby="matter-list-title" tabindex="0">
+        <h3 id="matter-list-title" class="list-h">Open matter</h3>
+        <div id="matter-empty" class="state">
+          <h4 id="matter-empty-title">No matter is open</h4>
+          <p id="matter-empty-how">A matter folder holds the documents of one case. Choose it with "Choose matter folder", and the app lists its saved inputs here and writes each bundle, exhibit set and report to a folder inside it.</p>
+          <p id="matter-empty-safe">Choosing a folder changes nothing in it.</p>
+        </div>
+        <div id="matter-open" hidden>
+          <div class="item">
+            <p id="matter-folder-name"></p>
+            <p id="matter-folder"></p>
+          </div>
+          <div class="list-h">
+            <h3>Saved inputs in this matter</h3>
+            <span id="matter-inputs-count"></span>
+          </div>
+          <ul id="matter-inputs"></ul>
+          <p id="matter-no-inputs" hidden>This matter holds no saved inputs. Each screen starts with an empty form, which you fill by hand.</p>
+        </div>
+      </div>
+      <div id="matter-side" class="detail" role="region" aria-label="Where the matter lives, its rules and this PC" tabindex="0">
+        <div id="matter-detail" hidden>
+          <h3 id="matter-name"></h3>
+          <h4>Where it lives</h4>
+          <dl id="matter-where" class="kv"></dl>
+        </div>
+        <h3>Rules</h3>
+        <dl id="matter-rules" class="kv"></dl>
+        <h3>This PC</h3>
+        <dl id="matter-pc" class="kv"></dl>
+      </div>
+    </div>
+  </section>
+
+  <section id="bundle" aria-labelledby="bundle-title" hidden>
+    <div class="work-h"><h2 id="bundle-title">Bundle of documents</h2></div>
+    <div class="panes">
+      <div class="list">
+        <div id="bundle-picks" role="group" aria-label="Forms of the bundle">
+          <h3 class="list-h">Start from</h3>
+          <ul>
+            <li>
+              <button type="button" id="bundle-new" class="pick" tabindex="0" aria-current="true"><span class="t">New bundle</span><span class="s">An empty form, filled by hand.</span></button>
+            </li>
+          </ul>
+          <div class="list-h">
+            <h3>Saved inputs</h3>
+            <span id="bundle-saved-count"></span>
+          </div>
+          <ul id="bundle-saved"></ul>
+          <p id="bundle-saved-note" class="list-note"></p>
+        </div>
+        <p class="list-run">
+          <button type="button" id="bundle-fill" aria-describedby="bundle-fill-what">Fill the form</button>
+          <span id="bundle-fill-what">Empties the form, for a new bundle.</span>
+        </p>
+      </div>
+      <div id="bundle-detail" class="detail" role="region" aria-labelledby="bundle-name" tabindex="0">
+        <h3 id="bundle-name" class="detail-name">New bundle</h3>
+        <div id="bundle-unsaved" class="unsaved" role="group" aria-labelledby="bundle-unsaved-what" hidden>
+          <p id="bundle-unsaved-what"></p>
+          <p class="unsaved-run"><button type="button" id="bundle-unsaved-keep" aria-describedby="bundle-unsaved-what">Keep the form</button> <button type="button" id="bundle-unsaved-go">Discard the changes</button></p>
+        </div>
+        <div class="part" role="group" aria-labelledby="bundle-form-title">
+          <h4 id="bundle-form-title">The bundle</h4>
+          <p class="field">
+            <label for="bundle-kind">Bundle</label>
+            <select id="bundle-kind"><option value="agreed">Agreed bundle</option><option value="disputed">Disputed bundle</option></select>
+          </p>
+          <p class="field">
+            <label for="bundle-cover">Cover page</label>
+            <select id="bundle-cover"><option value="on">On</option><option value="off">Off</option></select>
+          </p>
+          <p class="field"><label for="bundle-scope">Scope of agreement</label> <input type="text" id="bundle-scope"></p>
+          <p class="field"><label for="bundle-date">Bundle date</label> <input type="date" id="bundle-date"></p>
+          <div id="bundle-details"></div>
+        </div>
+        <div class="part" role="group" aria-labelledby="bundle-documents-title">
+          <div class="part-h">
+            <h4 id="bundle-documents-title">Documents</h4>
+            <button type="button" id="bundle-add">Add files</button>
+          </div>
+          <div class="rows">
+            <table aria-labelledby="bundle-documents-title">
+              <thead id="bundle-documents-head"></thead>
+              <tbody id="bundle-documents"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="part">
+          <h4 id="bundle-order-title">Order</h4>
+          <p class="part-note">The app proposes this order from the dates, under the index's headings. Move up and Move down change it under each heading, and the build follows it.</p>
+          <div id="bundle-order" role="group" aria-labelledby="bundle-order-title"></div>
+        </div>
+        <p id="bundle-run" class="run">
+          <button type="button" id="bundle-build" class="solid">Build the bundle</button>
+          <button type="button" id="bundle-show" disabled>Show the PDF</button>
+        </p>
+        <div id="bundle-result">
+          <div id="bundle-empty" class="state">
+            <h4 id="bundle-empty-title">No bundle has been built from this form</h4>
+            <p id="bundle-empty-how">Add the documents with "Add files", fill in each row, then press "Build the bundle". Its index and the checks run on the built file show here.</p>
+            <p id="bundle-empty-safe">A build changes no document it reads. It writes the bundle to the matter's output folder.</p>
+          </div>
+          <div id="bundle-working" class="state working" hidden>
+            <h4 id="bundle-working-title">Building the bundle</h4>
+            <p id="bundle-working-what"></p>
+          </div>
+          <div id="bundle-failed" class="state failed" hidden>
+            <h4 id="bundle-failed-title">The bundle was not built</h4>
+            <p id="bundle-failed-why"></p>
+          </div>
+          <div id="bundle-built" hidden></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="check" aria-labelledby="check-title" hidden>
+    <div class="work-h"><h2 id="check-title">Check report</h2></div>
+    <div id="check-form">
+      <div class="form-part" role="group" aria-labelledby="check-submission-title">
+        <h3 id="check-submission-title" class="list-h">The submission</h3>
+        <div class="fields">
+          <label for="check-saved">Saved inputs</label>
+          <span class="field">
+            <select id="check-saved"></select>
+            <button type="button" id="check-fill">Fill the form</button>
+          </span>
+          <label for="check-kind">Check</label>
+          <select id="check-kind"><option value="bundle">Bundle check</option><option value="affidavit">Affidavit check</option></select>
+          <label for="check-date">Intended filing date</label>
+          <input type="date" id="check-date">
+        </div>
+      </div>
+      <div class="form-part" role="group" aria-labelledby="check-files-title">
+        <div class="list-h">
+          <h3 id="check-files-title">Files of the submission</h3>
+          <span class="field">
+            <button type="button" id="check-add">Add files</button>
+            <button type="button" id="check-built">Use the bundles built in this run</button>
+          </span>
+        </div>
+        <div id="check-files-box">
+          <table aria-labelledby="check-files-title">
+            <thead id="check-files-head"></thead>
+            <tbody id="check-files"></tbody>
+          </table>
+        </div>
+        <p id="check-no-files">No file is chosen.</p>
+        <p class="run">
+          <button type="button" id="check-run" class="solid">Run the check</button>
+          <button type="button" id="check-show" disabled>Show the PDF</button>
+        </p>
+      </div>
+    </div>
+    <div id="check-result">
+      <div id="check-empty" class="state">
+        <h3 id="check-empty-title">No check has been run</h3>
+        <p id="check-empty-how">Fill the form from a saved input, or add the PDFs of one submission, then press "Run the check". The report lists every line the check made. A line that cites a rule shows its rule ID, its Practice Direction paragraph and the rule's words, and a line that cites none says so.</p>
+        <p id="check-empty-safe">A check changes nothing in the files it reads.</p>
+      </div>
+      <div id="check-working" class="state working" hidden>
+        <h3 id="check-working-title">Running the check</h3>
+        <p id="check-working-what"></p>
+      </div>
+      <div id="check-failed" class="state failed" hidden>
+        <h3 id="check-failed-title">The check did not run</h3>
+        <p id="check-failed-why"></p>
+      </div>
+      <div id="check-report" hidden>
+        <p id="check-stale"></p>
+        <ul id="check-counts" aria-label="Lines by status"></ul>
+        <div id="check-summary">
+          <p id="check-subject"></p>
+          <p id="check-verdict"></p>
+          <p id="check-name"></p>
+        </div>
+        <div class="panes">
+          <div id="check-list" class="list">
+            <div id="check-lines" role="group" aria-label="Lines of the report"></div>
+          </div>
+          <div id="check-side" class="detail">
+            <div id="check-detail" role="region" aria-labelledby="check-detail-title" tabindex="0">
+              <h3 id="check-detail-title"></h3>
+              <p id="check-detail-meta"><span id="check-detail-status" class="st"></span> <span id="check-detail-place"></span></p>
+              <p id="check-detail-found"></p>
+              <dl id="check-detail-facts" class="kv"></dl>
+              <div id="check-detail-rule">
+                <h4>The rule's words</h4>
+                <blockquote id="check-detail-quote"></blockquote>
+                <p id="check-detail-note"></p>
+              </div>
+              <div id="check-detail-option"></div>
+            </div>
+            <div id="check-about">
+              <h3>This report</h3>
+              <dl id="check-facts" class="kv"></dl>
+              <div id="check-checked"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="exhibits" aria-labelledby="exhibits-title" hidden>
+    <div class="work-h"><h2 id="exhibits-title">Exhibit set</h2></div>
+    <div class="panes">
+      <div class="list">
+        <div id="exhibits-picks" role="group" aria-label="Forms of the exhibit set">
+          <h3 class="list-h">Start from</h3>
+          <ul>
+            <li>
+              <button type="button" id="exhibits-new" class="pick" tabindex="0" aria-current="true"><span class="t">New exhibit set</span><span class="s">An empty form, filled by hand.</span></button>
+            </li>
+          </ul>
+          <div class="list-h">
+            <h3>Saved inputs</h3>
+            <span id="exhibits-saved-count"></span>
+          </div>
+          <ul id="exhibits-saved"></ul>
+          <p id="exhibits-saved-note" class="list-note"></p>
+        </div>
+        <p class="list-run">
+          <button type="button" id="exhibits-fill" aria-describedby="exhibits-fill-what">Fill the form</button>
+          <span id="exhibits-fill-what">Empties the form, for a new exhibit set.</span>
+        </p>
+      </div>
+      <div id="exhibits-detail" class="detail" role="region" aria-labelledby="exhibits-name" tabindex="0">
+        <h3 id="exhibits-name" class="detail-name">New exhibit set</h3>
+        <div id="exhibits-unsaved" class="unsaved" role="group" aria-labelledby="exhibits-unsaved-what" hidden>
+          <p id="exhibits-unsaved-what"></p>
+          <p class="unsaved-run"><button type="button" id="exhibits-unsaved-keep" aria-describedby="exhibits-unsaved-what">Keep the form</button> <button type="button" id="exhibits-unsaved-go">Discard the changes</button></p>
+        </div>
+        <div class="part" role="group" aria-labelledby="exhibits-form-title">
+          <h4 id="exhibits-form-title">The affidavit</h4>
+          <p class="field"><label for="exhibits-affidavit">Affidavit's name in the matter</label> <input type="text" id="exhibits-affidavit"></p>
+          <p class="field"><label for="exhibits-deponent">Deponent</label> <input type="text" id="exhibits-deponent"></p>
+          <p class="field"><label for="exhibits-initials">Initials, to override</label> <input type="text" id="exhibits-initials"></p>
+          <p class="field">
+            <label for="exhibits-oath">Sworn or affirmed</label>
+            <select id="exhibits-oath"><option value="sworn">Sworn</option><option value="affirmed">Affirmed</option></select>
+          </p>
+          <p class="field"><label for="exhibits-date">Date of swearing</label> <input type="date" id="exhibits-date"></p>
+          <p class="field">
+            <span id="exhibits-body-label" class="term">Body PDF</span>
+            <span class="pair">
+              <span id="exhibits-body"></span>
+              <button type="button" id="exhibits-body-choose" aria-describedby="exhibits-body-label">Choose the body PDF</button>
+              <button type="button" id="exhibits-body-clear">No body PDF</button>
+            </span>
+          </p>
+          <p class="field"><label for="exhibits-body-pages">Body page count, with no body PDF</label> <input type="number" id="exhibits-body-pages" min="1"></p>
+          <p class="field">
+            <label for="exhibits-contents">Add a contents table for 10 or fewer exhibits</label>
+            <select id="exhibits-contents"><option value="no">No</option><option value="yes">Yes</option></select>
+          </p>
+          <p class="field">
+            <label for="exhibits-sgd">Signature line on the dividing sheets</label>
+            <select id="exhibits-sgd"><option value="no">Blank line</option><option value="yes">SGD</option></select>
+          </p>
+        </div>
+        <div class="part" role="group" aria-labelledby="exhibits-list-title">
+          <div class="part-h">
+            <h4 id="exhibits-list-title">Exhibits, in the order the affidavit refers to them</h4>
+            <button type="button" id="exhibits-add">Add files</button>
+          </div>
+          <div class="rows">
+            <table aria-labelledby="exhibits-list-title">
+              <thead id="exhibits-list-head"></thead>
+              <tbody id="exhibits-list"></tbody>
+            </table>
+          </div>
+        </div>
+        <p id="exhibits-run" class="run">
+          <button type="button" id="exhibits-build" class="solid">Build the exhibit set</button>
+          <button type="button" id="exhibits-show" disabled>Show the PDF</button>
+        </p>
+        <div id="exhibits-result">
+          <div id="exhibits-empty" class="state">
+            <h4 id="exhibits-empty-title">No exhibit set has been built from this form</h4>
+            <p id="exhibits-empty-how">Name the deponent, add the exhibits with "Add files" in the order the affidavit refers to them, then press "Build the exhibit set". Its contents table, its marks and the next mark in the deponent's register show here.</p>
+            <p id="exhibits-empty-safe">A build changes no document it reads. It writes the set to the matter's output folder.</p>
+          </div>
+          <div id="exhibits-working" class="state working" hidden>
+            <h4 id="exhibits-working-title">Building the exhibit set</h4>
+            <p id="exhibits-working-what"></p>
+          </div>
+          <div id="exhibits-failed" class="state failed" hidden>
+            <h4 id="exhibits-failed-title">The exhibit set was not built</h4>
+            <p id="exhibits-failed-why"></p>
+          </div>
+          <div id="exhibits-built" hidden></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="deadlines" aria-labelledby="deadlines-title" hidden>
+    <div class="work-h">
+      <h2 id="deadlines-title">Deadlines</h2>
+      <p class="work-actions">
+        <label for="deadlines-saved">Saved inputs</label>
+        <select id="deadlines-saved"></select>
+        <button type="button" id="deadlines-fill">Fill the form</button>
+      </p>
+    </div>
+    <div id="demo" role="note" aria-labelledby="demo-title">
+      <p><strong id="demo-title"></strong> <span id="demo-banner"></span> <span id="demo-note" hidden></span></p>
+      <p id="demo-acting" aria-live="polite"></p>
+    </div>
+    <div class="panes">
+      <div class="list">
+        <fieldset id="deadlines-form">
+          <legend>The trigger</legend>
+          <p><label for="deadlines-trigger">Trigger</label> <select id="deadlines-trigger"></select></p>
+          <p id="deadlines-served-date-field"><label for="deadlines-served-date">Date of service</label> <input type="date" id="deadlines-served-date"></p>
+          <p id="deadlines-served-time-field"><label for="deadlines-served-time">Time of service, 24-hour, Singapore time</label> <input type="time" id="deadlines-served-time"></p>
+          <p id="deadlines-where-field">
+            <label for="deadlines-where" id="deadlines-where-label">Statement of claim served</label>
+            <select id="deadlines-where"><option value="in">In Singapore</option><option value="out">Out of Singapore</option></select>
+          </p>
+          <p id="deadlines-claim-where-field">
+            <label for="deadlines-claim-where">Where was the originating claim served?</label>
+            <select id="deadlines-claim-where"><option value="" selected></option><option value="in">In Singapore</option><option value="out">Out of Singapore</option></select>
+          </p>
+          <p id="deadlines-hearing-field"><label for="deadlines-hearing">Hearing day</label> <input type="date" id="deadlines-hearing"></p>
+          <p id="deadlines-from-field"><label for="deadlines-from">Period from</label> <input type="date" id="deadlines-from"></p>
+          <p id="deadlines-days-field"><label for="deadlines-days">Days</label> <input type="number" id="deadlines-days" min="1"></p>
+          <p class="form-actions"><button type="button" id="deadlines-propose" class="solid">Propose the dates</button></p>
+        </fieldset>
+        <div class="list-h">
+          <h3 id="deadlines-list-title">Proposals in this matter</h3>
+          <span id="deadlines-count"></span>
+        </div>
+        <ul id="deadlines-list" aria-labelledby="deadlines-list-title"></ul>
+        <p id="deadlines-foot" class="list-foot" hidden>
+          <span id="deadlines-calendar"></span>
+          <button type="button" id="deadlines-read">Read the deadlines again</button>
+        </p>
+      </div>
+      <div class="detail" id="deadlines-detail" role="region" aria-label="The proposal and its dates" tabindex="0">
+        <p id="deadlines-working" class="state working" hidden></p>
+        <div id="deadlines-failed" class="state failed" hidden>
+          <h3 id="deadlines-failed-title"></h3>
+          <p id="deadlines-failed-text"></p>
+        </div>
+        <div id="deadlines-none" class="state" hidden>
+          <h3>No matter is open</h3>
+          <p>The proposed dates are kept in a matter folder. Choose one on the Matter screen, and each proposal made for it is listed here with its dates.</p>
+        </div>
+        <div id="deadlines-empty" class="state" hidden>
+          <h3>No dates are proposed yet</h3>
+          <p>Fill the form by hand, or from a saved input with "Fill the form", then press "Propose the dates". Each proposal is listed with its dates, and a lawyer confirms each date.</p>
+        </div>
+        <div id="deadlines-proposal" hidden></div>
+        <div id="deadlines-notes"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="panel" aria-labelledby="panel-title" hidden>
+    <div class="work-h">
+      <h2 id="panel-title">Data panel</h2>
+      <button type="button" id="refresh">Refresh</button>
+    </div>
+    <div id="panel-working" class="state working">
+      <h3 id="panel-working-title">Reading the data panel</h3>
+      <p id="panel-working-what"></p>
+    </div>
+    <div id="panel-failed" class="state failed" hidden>
+      <h3 id="panel-failed-title">The data panel could not be read</h3>
+      <p id="panel-failed-why"></p>
+      <p id="panel-failed-how">Press "Refresh" to read it again.</p>
+    </div>
+    <div id="panel-done" class="panes" hidden>
+      <div class="list">
+        <div class="list-h">
+          <h3 id="files-title">Files the app wrote for this matter</h3>
+          <span id="files-count"></span>
+        </div>
+        <ul id="files" aria-labelledby="files-title"></ul>
+        <p id="files-note" class="list-note"></p>
+      </div>
+      <div id="panel-detail" class="detail" role="region" aria-label="This PC and the opened file" tabindex="0">
+        <div id="panel-file" hidden>
+          <h3 id="panel-file-name" class="detail-name"></h3>
+          <dl id="panel-file-facts" class="kv"></dl>
+        </div>
+        <h3>Where this matter's data lives</h3>
+        <dl id="where" class="kv"></dl>
+        <h3>Electron</h3>
+        <dl id="electron" class="kv"></dl>
+        <h3>Network requests blocked</h3>
+        <p id="blocked-count"></p>
+        <ul id="blocked" class="lines"></ul>
+        <p id="main-blocked-count"></p>
+        <ul id="main-blocked" class="lines"></ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="licences" aria-labelledby="licences-title" hidden>
+    <div class="work-h"><h2 id="licences-title">Licences</h2></div>
+    <div id="licences-working" class="state working">
+      <h3 id="licences-working-title">Reading the licences</h3>
+      <p id="licences-working-what">Court Bundler is reading the licence of every package and font it ships.</p>
+    </div>
+    <div id="licences-failed" class="state failed" hidden>
+      <h3 id="licences-failed-title">The licences could not be read</h3>
+      <p id="licences-failed-why"></p>
+      <p id="licences-failed-how">Open "Licences" again to read them again. The file THIRD_PARTY_NOTICES.txt in the app's own folder holds the same licences.</p>
+    </div>
+    <div id="licences-empty" class="state" hidden>
+      <h3 id="licences-empty-title">No package or font is listed</h3>
+      <p id="licences-empty-how">The app found no shipped package and no font to list. Open "Licences" again to read them again. The file THIRD_PARTY_NOTICES.txt in the app's own folder holds the licences of what it ships.</p>
+    </div>
+    <div id="licences-done" class="panes" hidden>
+      <div class="list">
+        <div id="licences-list" role="group" aria-label="Packages, fonts, Electron and Chromium">
+          <div class="list-h">
+            <h3>Packages</h3>
+            <span id="packages-count"></span>
+          </div>
+          <ul id="packages"></ul>
+          <ul id="packages-failures" class="list-note"></ul>
+          <div class="list-h">
+            <h3>Fonts</h3>
+            <span id="fonts-count"></span>
+          </div>
+          <ul id="fonts"></ul>
+          <ul id="fonts-failures" class="list-note"></ul>
+          <div class="list-h">
+            <h3>Electron and Chromium</h3>
+            <span id="runtime-count"></span>
+          </div>
+          <ul id="runtime"></ul>
+          <ul id="runtime-failures" class="list-note"></ul>
+        </div>
+      </div>
+      <div id="licences-detail" class="detail" role="region" aria-labelledby="licences-name" tabindex="0">
+        <h3 id="licences-name" class="detail-name"></h3>
+        <p id="licences-licence"></p>
+        <div id="licences-texts"></div>
+        <div id="licences-credits" hidden>
+          <p><button type="button" id="show-credits" disabled>Show Chromium's credits</button></p>
+          <iframe id="credits" title="Chromium's credits" sandbox="" hidden></iframe>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p id="disclaimer">Court Bundler is free software under the Apache License 2.0. It is provided as it is, with no warranty (section 7 of that licence), and its contributors are not liable for damages from its use (section 8). It gives no legal advice. Court Bundler is meant for use by, or under the supervision of, a Singapore-qualified lawyer. Every date and every check it shows is a proposal, which a lawyer at your firm confirms against the Rules of Court and the Practice Directions before anyone relies on it. To report a wrong rule, open an issue on the Court Bundler repository on GitHub and name the rule ID.</p>
+</footer>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+</div>
+</body>
+</html>

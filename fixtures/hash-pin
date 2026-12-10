@@ -1,0 +1,94 @@
+#!/usr/bin/env node
+'use strict';
+
+// Checks, or with --write writes, fixtures/hashes.json: the SHA-256 of each file the
+// generator makes at seed 1 for the fixtures CI builds (spec section 5.2). The files
+// are made by fixtures/generate into a new temporary folder, which is removed after.
+// Only hashes are committed, so generated files are still never committed.
+//
+// Usage: node fixtures/hash-pin [--write] [--pin <file>]
+//
+// --write  replace the pin with the hashes of this run.
+// --pin    the pin file, default fixtures/hashes.json. The tests use it.
+// Exit 0 when the pin matches or was written, 1 when it differs or the generator
+// failed, 2 on a usage error.
+
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const { DEFAULT_SEED } = require('./lib/generate');
+const { PIN_FILE, pinnedNames, hashTree, formatPin, parsePin, comparePin, describeDifference, REMINDER } = require('./lib/pin');
+
+function usage(message) {
+  console.error(`hash-pin: ${message}`);
+  console.error('usage: hash-pin [--write] [--pin <file>]');
+  process.exit(2);
+}
+
+const args = process.argv.slice(2);
+let write = false;
+let pinFile = PIN_FILE;
+for (let i = 0; i < args.length; i++) {
+  if (args[i] === '--write') write = true;
+  else if (args[i] === '--pin') pinFile = args[++i];
+  else usage(`unknown argument ${args[i]}`);
+}
+if (!pinFile || pinFile.startsWith('--')) usage('--pin needs a file');
+pinFile = path.resolve(pinFile);
+
+// Runs the generator on a child process, so its own guard and its words reach the
+// caller as they do for a person. Returns the hashes of what it made.
+function makeHashes(folder) {
+  const names = pinnedNames();
+  const generate = path.join(__dirname, 'generate');
+  const r = spawnSync(process.execPath, [generate, '--seed', DEFAULT_SEED, '--out', folder, ...names], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'ignore', 'pipe'],
+  });
+  if (r.status !== 0) {
+    process.stderr.write(`${r.error || ''}${r.stderr || ''}`);
+    throw new Error(`the generator did not finish (exit ${r.status})`);
+  }
+  return hashTree(folder);
+}
+
+// Read before anything is built, so a missing or broken pin fails at once.
+function readPin() {
+  try {
+    return parsePin(fs.readFileSync(pinFile, 'utf8'));
+  } catch (error) {
+    console.error(`hash-pin: cannot read ${pinFile}: ${error.message}\n${REMINDER}`);
+    return null;
+  }
+}
+
+function check(pinned, made) {
+  const difference = describeDifference(comparePin(pinned, made));
+  if (difference) {
+    console.error(`hash-pin: ${difference}`);
+    return 1;
+  }
+  console.log(`hash-pin: ${made.size} files match ${path.basename(pinFile)}`);
+  return 0;
+}
+
+function main() {
+  const pinned = write ? null : readPin();
+  if (!write && !pinned) return 1;
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'cb-hash-pin-'));
+  try {
+    const made = makeHashes(folder);
+    if (!write) return check(pinned, made);
+    fs.writeFileSync(pinFile, formatPin(made));
+    console.log(`hash-pin: wrote ${made.size} hashes to ${pinFile}`);
+    return 0;
+  } catch (error) {
+    console.error(`hash-pin: ${error.message}`);
+    return 1;
+  } finally {
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+process.exitCode = main();

@@ -1,0 +1,9 @@
+{
+  "version": "44.5.1",
+  "zipName": "electron-v44.5.1-win32-x64.zip",
+  "zipSha256": "9b382492dcfee91f8f9e92c91f7972550a1b95d2299cac72279dab33a600d7db",
+  "electronExeSha256": "49b61a030a520fc36a4b8fa5cce53fb4e935a7bdbbe4b80e9222f598e49cc7fa",
+  "iconSha256": "98663c1fd4ad81f7344c02afeebb3274dde5920426bd9feab0dda02835652bd3",
+  "courtBundlerExeSha256": "36dd9e6c1e5139fdab45778bd1f66f9e38b9baad5c885fcae7302f5030d4dcf4",
+  "verifiedOn": "2026-12-09"
+}

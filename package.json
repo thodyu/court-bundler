@@ -1,0 +1,23 @@
+{
+  "name": "court-bundler",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Offline Windows desktop app that builds court bundles and checks them before filing.",
+  "license": "Apache-2.0",
+  "type": "commonjs",
+  "main": "app/main/main.js",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.js\"",
+    "check": "node tools/check",
+    "scan": "node tools/scan-install-scripts",
+    "licences": "node tools/check-licences",
+    "licences:write": "node tools/check-licences --write"
+  },
+  "dependencies": {
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "6.4.299"
+  }
+}

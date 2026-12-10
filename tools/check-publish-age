@@ -1,0 +1,66 @@
+#!/usr/bin/env node
+'use strict';
+
+// Checks that every package in the lockfile was published at least 14 days
+// before the install day. Run it by hand after an install. It is never part of
+// the app and never part of CI, because it reads publish times from
+// registry.npmjs.org with `npm view`.
+//
+// The install day comes from tools/install-record.json, which holds the day the
+// packages were installed and the --before date given to npm. A person updates
+// that file in the same commit that changes the lockfile. There is no option to
+// name a different day, so a later run cannot pass a package that was too new.
+//
+// Usage: node tools/check-publish-age [--record file.json] [--times file.json] [package-lock.json]
+//
+// --record  the install record, default tools/install-record.json.
+// --times   reads the publish times from a JSON file shaped {name: {version: time}}
+//           instead of the registry, which is how the tests run it.
+// Exit 0 when every package passes, 1 when any fails or an input is wrong, 2 on a usage error.
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { runNpm } = require('./lib/npm');
+const { MIN_AGE_DAYS, lockfilePackages, parseInstallRecord, checkPublishAge, fetchTimes } = require('./lib/age');
+
+function usage(message) {
+  console.error(`check-publish-age: ${message}`);
+  console.error('usage: check-publish-age [--record file.json] [--times file.json] [package-lock.json]');
+  process.exit(2);
+}
+
+const args = process.argv.slice(2);
+let recordFile = path.join(__dirname, 'install-record.json');
+let timesFile;
+let lockFile = 'package-lock.json';
+for (let i = 0; i < args.length; i++) {
+  if (args[i] === '--record') recordFile = args[++i];
+  else if (args[i] === '--times') timesFile = args[++i];
+  else if (args[i].startsWith('--')) usage(`unknown option ${args[i]}`);
+  else lockFile = args[i];
+}
+if (!recordFile) usage('--record needs a file');
+for (const file of [lockFile, recordFile]) {
+  if (!fs.existsSync(file)) usage(`no such file: ${path.resolve(file)}`);
+}
+
+let installDay;
+let packages;
+let times;
+try {
+  ({ installDay } = parseInstallRecord(JSON.parse(fs.readFileSync(recordFile, 'utf8'))));
+  packages = lockfilePackages(JSON.parse(fs.readFileSync(lockFile, 'utf8')));
+  // fetchTimes checks each package name against a plain-name pattern before it
+  // reaches the command line.
+  times = timesFile ? JSON.parse(fs.readFileSync(timesFile, 'utf8')) : fetchTimes(packages, runNpm);
+} catch (error) {
+  console.error(`check-publish-age: ${error.message}`);
+  process.exit(1);
+}
+
+const { ok, failures } = checkPublishAge({ packages, times, installDay });
+if (!ok) {
+  for (const f of failures) console.log(`${f.name}@${f.version}: ${f.reason}`);
+  process.exit(1);
+}
+console.log(`ok: ${packages.length} packages, each published at least ${MIN_AGE_DAYS} days before ${installDay}`);

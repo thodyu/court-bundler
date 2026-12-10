@@ -1,0 +1,27 @@
+# Broken copies of the case build issue 206 added to test/tools/public-gate.test.js (ruling 6): the repository's own
+# allow-list lets the logo's binary files through and the gate still finds a binary file the list does not name. Each row
+# breaks the list or the gate's use of it, and the case must go red. The test's other cases are older than this table
+# and have no rows.
+# Run with a broken-copy runner that reads this table. The runner is not in this repository.
+MUTANT_TREE=../..
+MUTANT_CMD=(node --test --test-name-pattern={cases} test/tools/public-gate.test.js)
+
+A=tools/public-gate-allow.txt
+
+OWN="the repository's allow-list lets the two icon files and the two README headers and the social card and the README screenshot through and finds an unlisted PNG beside them"
+
+row A_CARD "$OWN" $A 'docs/logo/social-card.png
+' ''
+row A_ICON "$OWN" $A 'app/main/court-bundler.ico
+' ''
+row A_ICON_DARK "$OWN" $A 'app/main/court-bundler-dark.ico
+' ''
+row A_DARK "$OWN" $A 'docs/logo/readme-header-dark.png
+' ''
+row A_SHOT "$OWN" $A 'docs/screenshots/check-report.png
+' ''
+row A_EXTRA "$OWN" $A 'docs/logo/social-card.png
+' 'docs/logo/social-card.png
+docs/logo/lockup.png
+'
+row G_ALLOWED "$OWN" tools/lib/public-gate.js 'if (isBinaryFile(file, bytes) && !allowed.has(file)) findings.push' 'if (isBinaryFile(file, bytes) && !allowed.has(file) && !file.endsWith(".png")) findings.push'

@@ -1,0 +1,42 @@
+# Broken copies of the checks in test/docs/logo-files.test.js (build issue 206, ruling 6), on the README header and the
+# social card in docs/logo. The files are PNG rasters, which a row of text cannot change, so each row here breaks one
+# figure or guard of the checks, and the case must go red on the files as they are: a mark looked for 1 unit or 4 px
+# away, a size, a chunk, the bound on a colour, a box of the wordmark. The files themselves were broken by hand, in a copy
+# outside the tree: a card with coloured text edges, a header moved 4 px and a header with a text chunk each went red.
+# Run with a broken-copy runner that reads this table. The runner is not in this repository.
+MUTANT_TREE=../..
+MUTANT_CMD=(node --test --test-name-pattern={cases} test/docs/logo-files.test.js)
+
+T=test/docs/logo-files.test.js
+
+FORM='the two README headers and the social card are PNG rasters of their size with no text chunk'
+MARK='the mark in the two README headers and in the social card is the mark of docs/logo/icon.svg at its place'
+INK='the README header is in ink and white on a clear ground and the social card is opaque with no signal colour'
+DARK='the README header for the dark theme has its wordmark in white with no ink on a clear ground and no colour'
+MADE='the README header for the dark theme is the README header with its wordmark made white and is what tools/build-header-dark writes'
+
+row F_CHUNKS "$FORM" $T "['IHDR', 'IDAT', 'IEND'], file);" "['IHDR', 'IEND'], file);"
+row F_HEADER_SIZE "$FORM" $T "{ width: 672, height: 128," "{ width: 672, height: 127,"
+row F_CARD_SIZE "$FORM" $T "{ width: 1280, height: 640," "{ width: 1200, height: 640,"
+row M_HEADER_UNIT "$MARK" $T "viewBox: '2 0 31 32', at: [0, 0, 124, 128]" "viewBox: '1 0 31 32', at: [0, 0, 124, 128]"
+row M_HEADER_PX "$MARK" $T "viewBox: '2 0 31 32', at: [0, 0, 124, 128]" "viewBox: '2 0 31 32', at: [4, 0, 124, 128]"
+row M_CARD_PX "$MARK" $T "at: [86, 144, 170, 160]" "at: [86, 149, 170, 160]"
+row M_MEAN "$MARK" $T 'mean < 1 && most <= 64' 'mean < 0.1 && most <= 64'
+row M_MOST "$MARK" $T 'mean < 1 && most <= 64' 'mean < 1 && most <= 16'
+row I_HUE "$INK" $T 'if (Math.max(r, g, b) - Math.min(r, g, b) > 7) out.hued += 1;' 'if (Math.max(r, g, b) - Math.min(r, g, b) > 0) out.hued += 1;'
+row I_SIGNAL "$INK" $T 'const SIGNAL = [0xc2, 0x41, 0x0c];' 'const SIGNAL = [0x0b, 0x0b, 0x0c];'
+row I_HEADER_WORDMARK "$INK" $T 'wordmark: [140, 0, 672, 128]' 'wordmark: [600, 0, 672, 128]'
+row I_CARD_WORDMARK "$INK" $T 'wordmark: [271, 144, 1184, 304]' 'wordmark: [271, 304, 1184, 464]'
+row I_CLEAR "$INK" $T 'if (a < 255) out.partClear += 1;' 'out.partClear += 1;'
+
+# Ruling 10: the dark header, made by tools/lib/header.js and tools/build-header-dark, and the figures of its checks. A
+# break of the module leaves the committed file as it is, so the case that holds the file to what the tool writes goes red.
+H=tools/lib/header.js
+row D_FROM "$MADE" $H 'const WORDMARK_FROM = 140;' 'const WORDMARK_FROM = 150;'
+row D_ALPHA "$MADE" $H 'if (out[i + 3] !== 0) out.fill(255, i, i + 3);' 'if (out[i + 3] !== 0) out.fill(255, i, i + 4);'
+row D_CLEAR "$MADE" $H 'if (out[i + 3] !== 0) out.fill(255, i, i + 3);' 'out.fill(255, i, i + 3);'
+row D_ARGS "$MADE" tools/build-header-dark 'if (args.length) {' 'if (false) {'
+row D_PLACE "$MARK" $T "  'docs/logo/readme-header-dark.png': HEADER," "  'docs/logo/readme-header-dark.png': { ...HEADER, at: [4, 0, 124, 128] },"
+row D_LIGHT "$DARK" $T 'Math.min(...png.rgba.subarray(i * 4, i * 4 + 3)) > 191' 'Math.min(...png.rgba.subarray(i * 4, i * 4 + 3)) > 255'
+row D_INK "$DARK" $T 'if (a > 200 && Math.max(r, g, b) < 64 && inBox) out.darkInBox += 1;' 'if (a > 200 && Math.max(r, g, b) < 256 && inBox) out.darkInBox += 1;'
+row D_GAP "$MADE" $T 'const [, , markWidth] = PLACES' 'const [, , markWidth = 100] = []; void PLACES'

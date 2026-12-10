@@ -1,0 +1,270 @@
+# Builds the portable Windows zip of a release (build issue 200) on a GitHub-hosted Windows runner, smoke-tests
+# that same zip, attests its build provenance and publishes it with its SHA256SUMS.txt, so that no
+# release is built by hand. It has four jobs, each waiting for the one before it:
+#
+#   build    on a tag push, begins with two refusals, each an error of one line: the repository is
+#            not public, or the tag is not v and the version of package.json, so that no release is
+#            made without its attestation or under the wrong tag. Then it fetches the pinned Electron release, checks
+#            its zip against SHASUMS256.txt and the committed tools/electron-pin.json, resets the
+#            demo, runs tools/build-portable and keeps the zip and its SHA256SUMS.txt as the
+#            artefact release-zip. A manual run is not refused for either reason.
+#   smoke    fetches that artefact, checks the zip against its SHA256SUMS.txt, extracts it outside the
+#            checkout and runs tools/smoke-windows on the extracted Court Bundler.exe, as
+#            windows-smoke.yml does. The zip it tests is the zip that is published.
+#   attest   attests the zip's build provenance. The step runs only on a push of a tag in a public
+#            repository, since GitHub offers artifact attestation on a private repository under
+#            Enterprise only.
+#   publish  runs only on a push of a tag. It names the files as GitHub keeps them, writes the release's
+#            SHA256SUMS.txt for the zip and makes the release with the gh command on the runner, with
+#            the body docs/release-notes/<tag>.md. It fails when that file is missing.
+#
+# It runs on a tag named v* and by hand, and on nothing else. A run by hand builds and smoke-tests a
+# release candidate and keeps the zip and SHA256SUMS.txt as a workflow artefact, and never attests or
+# publishes. GitHub runs a manual workflow only when the file is on the default branch. It does not run
+# on a push of a branch or on a pull request. A tag also starts windows-smoke.yml, a run of its own,
+# which is not a gate here: the gate is this file's smoke job, on the zip that is published.
+#
+# Each job has the permissions it needs and no others. The workflow's own are contents: read, the
+# attest job adds id-token and attestations, and the publish job adds contents. No third-party release
+# action is used, only five first-party actions.
+#
+# Every action is pinned by the full commit SHA of a release published at least 14 days before it
+# was chosen, with the version in a comment. Poppler, which tools/demo-reset needs for state-agreed,
+# is a pinned release download, checked against the sha256 that GitHub lists for the file.
+
+name: release
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      POPPLER_VERSION: "25.07.0-0"
+      # sha256 of Release-25.07.0-0.zip, from the digest on the release's asset.
+      POPPLER_SHA256: "435e6265738470b7ae6498b8a298a4025bacb9349656207ef54d0f069687ce57"
+    steps:
+      # The attest step below runs only in a public repository, so a tag push in any other is refused
+      # here and not skipped in silence. Each refusal prints one ::error:: line and exits 1, which is
+      # the one line the log shows, where a throw adds a trace. The visibility is passed in the
+      # environment. If the push event ever lacks it, this step refuses the tag.
+      - name: Refuse a tag push in a repository that is not public
+        if: ${{ github.event_name == 'push' }}
+        env:
+          VISIBILITY: ${{ github.event.repository.visibility }}
+        run: |
+          if ($env:VISIBILITY -cne 'public') { Write-Output "::error::the repository's visibility is '$env:VISIBILITY' and not 'public', so a tag push makes no release, since its zip could not be attested"; exit 1 }
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The zip is named for package.json's version and the release notes for the tag, so the two must
+      # agree. -cne is case-sensitive, as a tag is, and PowerShell's -ne is not.
+      - name: Refuse a tag that is not v and the package.json version
+        if: ${{ github.event_name == 'push' }}
+        run: |
+          $version = (Get-Content -Raw -LiteralPath package.json | ConvertFrom-Json).version
+          if ($env:GITHUB_REF_NAME -cne "v$version") { Write-Output "::error::the tag is $env:GITHUB_REF_NAME, and package.json's version $version makes the tag v$version"; exit 1 }
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+
+      - name: Install from the lockfile
+        run: npm ci --ignore-scripts --omit=optional
+
+      - name: Install Poppler for the demo's reset
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'poppler.zip'
+          Invoke-WebRequest -MaximumRetryCount 3 -RetryIntervalSec 5 -Uri "https://github.com/oschwartz10612/poppler-windows/releases/download/v$env:POPPLER_VERSION/Release-$env:POPPLER_VERSION.zip" -OutFile $zip
+          $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLowerInvariant()
+          if ($actual -ne $env:POPPLER_SHA256) { throw "Poppler's zip has SHA-256 $actual, and the workflow names $env:POPPLER_SHA256" }
+          $dir = Join-Path $env:RUNNER_TEMP 'poppler'
+          Expand-Archive -LiteralPath $zip -DestinationPath $dir
+          $bin = (Get-ChildItem -LiteralPath $dir -Recurse -Filter pdftoppm.exe | Select-Object -First 1).DirectoryName
+          if (-not $bin) { throw "Poppler's zip holds no pdftoppm.exe" }
+          Add-Content -Encoding utf8 -LiteralPath $env:GITHUB_PATH -Value $bin
+
+      - name: Read the pinned Electron version
+        run: |
+          $pin = Get-Content -Raw -LiteralPath tools/electron-pin.json | ConvertFrom-Json
+          Add-Content -Encoding utf8 -LiteralPath $env:GITHUB_ENV -Value "ELECTRON_VERSION=$($pin.version)"
+
+      - name: Fetch Electron and its checksums
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'electron'
+          New-Item -ItemType Directory -Path $dir | Out-Null
+          $base = "https://github.com/electron/electron/releases/download/v$env:ELECTRON_VERSION"
+          foreach ($name in @("electron-v$env:ELECTRON_VERSION-win32-x64.zip", 'SHASUMS256.txt')) {
+            Invoke-WebRequest -MaximumRetryCount 3 -RetryIntervalSec 5 -Uri "$base/$name" -OutFile (Join-Path $dir $name)
+          }
+
+      - name: Check Electron's zip against SHASUMS256.txt and the pin
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'electron'
+          $checked = Join-Path $env:RUNNER_TEMP 'electron-checked.json'
+          node tools/check-electron $dir --dest (Join-Path $env:RUNNER_TEMP 'electron-unpacked') --pin $checked --version $env:ELECTRON_VERSION
+          if ($LASTEXITCODE -ne 0) { throw "tools/check-electron refused the Electron zip" }
+          $found = Get-Content -Raw -LiteralPath $checked | ConvertFrom-Json
+          $pinned = Get-Content -Raw -LiteralPath tools/electron-pin.json | ConvertFrom-Json
+          foreach ($field in 'version', 'zipName', 'zipSha256', 'electronExeSha256', 'iconSha256', 'courtBundlerExeSha256') {
+            if ($found.$field -ne $pinned.$field) { throw "tools/electron-pin.json names $field $($pinned.$field), and the checked zip has $($found.$field)" }
+          }
+
+      - name: Reset the demo
+        run: node tools/demo-reset "$env:RUNNER_TEMP\demo\matter"
+
+      # A SignPath step goes here, between the reset and the zip, once tools/build-portable can stop
+      # before it zips. Today it renames electron.exe to Court Bundler.exe, writes the app's icon into
+      # it, adds the app and the demo, zips and writes SHA256SUMS.txt in one command, so there is no
+      # Court Bundler.exe to sign before the zip is made. A signed exe would also not have the
+      # courtBundlerExeSha256 that tools/electron-pin.json holds, which the app's check, the smoke test
+      # and tools/net-watch.ps1 hold Court Bundler.exe to. The ticket that adds signing settles that.
+      - name: Build the zip
+        run: node tools/build-portable "$env:RUNNER_TEMP\electron" "$env:RUNNER_TEMP\demo" "$env:RUNNER_TEMP\dist"
+
+      - name: Keep the zip and its SHA256SUMS.txt
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-zip
+          path: ${{ runner.temp }}\dist
+          if-no-files-found: error
+          retention-days: 14
+
+  smoke:
+    name: smoke
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+
+      - name: Fetch the zip the build made
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-zip
+          path: ${{ runner.temp }}\dist
+
+      - name: Check the zip against its SHA256SUMS.txt
+        run: |
+          $dist = Join-Path $env:RUNNER_TEMP 'dist'
+          $lines = @(Get-Content -LiteralPath (Join-Path $dist 'SHA256SUMS.txt'))
+          $held = $lines.Count -eq 1 -and $lines[0] -match '^([0-9a-f]{64})  (Court Bundler \d+\.\d+\.\d+ Windows\.zip)$'
+          if (-not $held) { throw "SHA256SUMS.txt does not hold one line for the zip: $($lines -join ' | ')" }
+          $expected = $Matches[1]
+          $zip = Join-Path $dist $Matches[2]
+          $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLowerInvariant()
+          if ($actual -ne $expected) { throw "$zip has SHA-256 $actual, and SHA256SUMS.txt names $expected" }
+          Add-Content -Encoding utf8 -LiteralPath $env:GITHUB_ENV -Value "ZIP=$zip"
+
+      - name: Extract the zip into a folder outside the checkout
+        run: Expand-Archive -LiteralPath $env:ZIP -DestinationPath (Join-Path $env:RUNNER_TEMP 'unzipped')
+
+      - name: Run the app under net-watch and drive it
+        run: node tools/smoke-windows --exe "$env:RUNNER_TEMP\unzipped\Court Bundler.exe" --out "$env:RUNNER_TEMP\smoke"
+
+      - name: Keep the screenshots and net-watch's summary
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-smoke
+          path: ${{ runner.temp }}\smoke
+          if-no-files-found: warn
+          retention-days: 14
+
+  attest:
+    name: attest
+    needs: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+      attestations: write
+    steps:
+      - name: Fetch the zip the build made
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-zip
+          path: dist
+
+      - name: Attest the zip's build provenance
+        if: ${{ github.event_name == 'push' && github.event.repository.visibility == 'public' }}
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/*.zip
+
+  publish:
+    name: publish
+    needs: [attest, smoke]
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Fetch the zip the build made
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-zip
+          path: dist
+
+      # GitHub keeps a release file's name with each space turned into a dot, so the zip is copied under
+      # that name and the release's SHA256SUMS.txt is written for the copy. Its hash is the zip's.
+      - name: Name the files as GitHub keeps them, and write SHA256SUMS.txt
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          (cd dist && sha256sum --check --strict SHA256SUMS.txt)
+          zips=(dist/*.zip)
+          if [ "${#zips[@]}" -ne 1 ]; then
+            echo "::error::dist holds ${#zips[@]} zips, and the release needs one"
+            exit 1
+          fi
+          asset="$(basename "${zips[0]}")"
+          asset="${asset// /.}"
+          if ! [[ "$asset" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+            echo "::error::GitHub would rename the release file $asset"
+            exit 1
+          fi
+          mkdir release
+          cp "${zips[0]}" "release/$asset"
+          (cd release && sha256sum "$asset" > SHA256SUMS.txt)
+          echo "ASSET=$asset" >> "$GITHUB_ENV"
+
+      - name: Publish the release with gh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          notes="docs/release-notes/${GITHUB_REF_NAME}.md"
+          if [ ! -f "$notes" ]; then
+            echo "::error::$notes is missing, and the release body comes from it"
+            exit 1
+          fi
+          gh release create "$GITHUB_REF_NAME" "release/$ASSET" release/SHA256SUMS.txt --verify-tag --title "Court Bundler ${GITHUB_REF_NAME#v}" --notes-file "$notes"

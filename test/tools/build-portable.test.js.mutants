@@ -1,0 +1,65 @@
+# Broken copies of the checks build issues 206, 233 and 234 added to test/tools/build-portable.test.js: the build carries the
+# windows' two icon files (the second from build issue 234) in resources/app, writes six frames of the first one into
+# Court Bundler.exe after it has checked electron.exe against Electron's own hash, and holds the exe it made to the pin's
+# courtBundlerExeSha256 (build issue 233, rulings 1 to 4, which replaced ruling 9 of build issue 206). The exe takes six
+# frames of the icon file and no other (ruling 9 of build issue 233).
+# Each row breaks the build in one way, and the case named in the row must go red.
+# The rows break tools/lib/portable.js and tools/lib/exe-icon.js only in the copy the runner makes.
+# Run with a broken-copy runner that reads this table. The runner is not in this repository.
+MUTANT_TREE=../..
+MUTANT_CMD=(node --test --test-name-pattern={cases} test/tools/build-portable.test.js)
+
+P=tools/lib/portable.js
+X=tools/lib/exe-icon.js
+
+ICON='a build from this repository holds the windows'"'"' two icon files byte for byte in resources/app and the six frames of the exe inside Court Bundler.exe'
+BUILT='the built Court Bundler.exe is electron.exe with the repository'"'"'s icon file as its icon and its SHA-256 is the pin'"'"'s courtBundlerExeSha256'
+FIRST='an electron.exe that is not Electron'"'"'s pinned one is refused by its own hash even when the pin holds the hash of the exe the build would make from it'
+BEFORE='an electron.exe that is not Electron'"'"'s pinned one is refused by its hash before the icon write reads it'
+TWICE='two builds from the same Electron zip and icon give the same Court Bundler.exe byte for byte and the pin holds the hash both give'
+OTHER='a pin written for another icon is refused and the refusal names the command that writes the pin'
+TAKES='the pin that tools/check-electron writes for the Electron zip and the icon is one the build takes'
+NOFILE='a repository with no icon file is refused'
+UNREAD='an icon file that the icon write does not read is refused in one line'
+MORE='a repository whose icon file holds a 20 px frame more gives the Court Bundler.exe of the six frames alone and the same pin holds'
+WITHOUT='an icon file that lacks one of the six frames is refused by the frame it lacks'
+PINNED='a pin whose Court Bundler.exe SHA-256 is not the built exe'"'"'s is refused'
+LACKS='a pin with no SHA-256 of Court Bundler.exe is refused by the field it lacks'
+ELECTRON='a pin whose electron.exe SHA-256 is not the exe'"'"'s is refused'
+
+# The icon is left out of the app's files. (The case on every file of app/ goes red too. Its name holds a comma, which the
+# runner does not take, so it is not named here.)
+row P_NO_ICON "$ICON" $P 'else fs.copyFileSync(path.join(from, rel), path.join(to, rel));' 'else if (!rel.endsWith('"'"'.ico'"'"')) fs.copyFileSync(path.join(from, rel), path.join(to, rel));'
+# The file for a dark title bar alone is left out (build issue 234).
+row P_NO_DARK "$ICON" $P 'else fs.copyFileSync(path.join(from, rel), path.join(to, rel));' 'else if (!rel.endsWith('"'"'-dark.ico'"'"')) fs.copyFileSync(path.join(from, rel), path.join(to, rel));'
+
+# The icon is not written into the exe, or the exe is changed after it is.
+row P_NOT_WRITTEN "$BUILT,$ICON,$TWICE" $P '    fs.writeFileSync(path.join(unpacked, EXE), withIcon(electronExe, root));
+' ''
+row P_EXE "$BUILT,$ICON" $P '    const exeSha256 = hashFile(path.join(unpacked, EXE));
+' '    const exeSha256 = hashFile(path.join(unpacked, EXE));
+    fs.appendFileSync(path.join(unpacked, EXE), Buffer.from([0]));
+'
+
+# Electron's own hash (ruling 2): not checked, checked against the built exe's pin, or checked only after the icon is written.
+row P_ELECTRON_OFF "$FIRST,$BEFORE,$ELECTRON" $P '    if (electronExeSha256 !== pin[PINS.electron.field]) refuse(' '    if (false) refuse('
+row P_ELECTRON_AFTER "$BEFORE" $P '    const electronExeSha256 = sha256(electronExe);
+    if (electronExeSha256 !== pin[PINS.electron.field]) refuse(' '    const electronExeSha256 = sha256(electronExe);
+    withIcon(electronExe, root);
+    if (electronExeSha256 !== pin[PINS.electron.field]) refuse('
+row P_ELECTRON_AS_BUILT "$FIRST" $P '    if (electronExeSha256 !== pin[PINS.electron.field]) refuse(' '    if (electronExeSha256 !== pin[PINS.electron.field] && sha256(withIcon(electronExe, root)) !== pin[PINS.built.field]) refuse('
+
+# The built exe's pin (rulings 1 and 4): not checked, and a refusal that does not name the command that writes the pin.
+row P_BUILT_OFF "$OTHER,$PINNED" $P '    if (exeSha256 !== pin[PINS.built.field]) {' '    if (false) {'
+row P_COMMAND "$OTHER" $P ' write the pin again with: ${PIN_COMMAND}`);' ' write the pin again`);'
+row P_PIN_FIELD "$LACKS" $P ', PINS.electron.field, PINS.built.field]) {' ', PINS.electron.field]) {'
+
+# The icon file: one that is not there, and one the icon write refuses.
+row P_NO_FILE "$NOFILE" $P '  if (!stat || !stat.isFile()) refuse(`the app needs ${ICON}' '  if (false) refuse(`the app needs ${ICON}'
+row P_UNREAD "$UNREAD" $P '    if (!(error instanceof ExeIconError)) throw error;
+    refuse(`the icon ${iconPath} cannot be written' '    throw error;
+    refuse(`the icon ${iconPath} cannot be written'
+
+# The six frames of the exe (ruling 9 of build issue 233): the build writes every frame of the icon file, by its own call or by the write's choice.
+row P_WHOLE "$MORE,$WITHOUT" $P '    return writeExeIcon(electronExe, fs.readFileSync(iconPath));' '    return require('"'"'./exe-icon'"'"').writeWholeIcon(electronExe, fs.readFileSync(iconPath));'
+row X_EVERY "$MORE,$WITHOUT" $X 'const writeExeIcon = (exe, ico) => withFrames(exe, exeFrames(framesOf(ico)));' 'const writeExeIcon = (exe, ico) => withFrames(exe, framesOf(ico));'

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" role="img" aria-labelledby="t">
+  <title id="t">Court Bundler, the logo: a bundle of round sheets, two of them drawn as the letters C and B, drawn for 24 px</title>
+  <!-- The app's icon at 24 px (build issue 206, ruling 11 (c)), the size
+       Windows shows for a small icon at 150% scaling: the mark of the logo
+       the maintainer picked, L5 with no index tab, on whole pixels of a grid
+       of 24, with no pixel part covered. Where icon.svg drawn at 24 px covers
+       a pixel seven eighths or more, in ink or in paint, this drawing does
+       too, and where it covers one eighth or less, this drawing does not.
+       The sheet at the back shows its top and left edges, 1 px wide, with a
+       white edge of 1 px above and to the left, and its corner is rounded by
+       leaving out the corner pixel and inking the one inside it. The C is 14 by 20 px in
+       strokes 2 px wide, and its ends turn 1 px toward each other. The B is
+       11 by 12 px over the C's open side, with strokes 2 px wide, two
+       counters of 3 rows, and a white edge of 1 px. A white gap of 1 px parts
+       each sheet from the one behind it. Each corner of 2 px is rounded by
+       leaving out its corner pixel. -->
+  <g id="mark">
+    <path d="M3 0h12v1h1v19H2v-1H1V2h1V1h1z" fill="#ffffff"/>
+    <path d="M3 1h12v1H4v1H3v17H2V2h1z" fill="#0b0b0c"/>
+    <path d="M4 2h14v1h1v19h-1v1h-1v1H6v-1H4v-2H3V3h1z" fill="#ffffff"/>
+    <path d="M5 3h12v1h1v2h-2v-1H6v16h10v-1h2v2h-1v1H5v-1H4V4h1z" fill="#0b0b0c"/>
+    <path d="M9 6h10v1h1v1h1v4h1v6h-1v1h-1v1H9z" fill="#ffffff"/>
+    <path d="M11 7h8v1h1v5h1v5h-1v1H11v-1h-1V8h1z" fill="#0b0b0c"/>
+    <path d="M12 9h6v3h-6zM12 14h7v3h-7z" fill="#ffffff"/>
+  </g>
+</svg>

@@ -1,0 +1,14 @@
+{
+  "name": "limits-size",
+  "holds": "Spec section 5.2: one bundle file of 420 MB (1 MB taken as 1,000,000 bytes), padded with incompressible image pages from the seeded generator.",
+  "sizeMb": 420,
+  "documents": [
+    {
+      "file": "limits-size.pdf",
+      "description": "Synthetic bundle file of 420 MB",
+      "date": "2026-07-02",
+      "originalCopy": "Copy",
+      "kind": "noise"
+    }
+  ]
+}

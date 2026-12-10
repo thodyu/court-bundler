@@ -1,0 +1,93 @@
+# Broken copies of engine/exhibits/inputs.js for the build issue 149 tests of inputs.test.js:
+# each row breaks one guard of the change, and a test named in the row must go red.
+# Run with a broken-copy runner that reads this table. The runner is not in this repository.
+MUTANT_TREE=../..
+MUTANT_CMD=(node --test --test-name-pattern={cases} test/exhibits/inputs.test.js)
+
+F=engine/exhibits/inputs.js
+
+ROT_OFF='build issue 149: a page whose /Rotate is 45 or 90.5 or 1 or 360.5 is refused written on the page or inherited from the node above it or reached by a reference'
+ROT_READ='build issue 149: a page whose /Rotate is a multiple of 90 is read: 0 90 180 270 -90 360 -360 450 and 90.0'
+ROT_NONE='build issue 149: a /Rotate that pdf-lib reads as none is read beside the guard for an angle with no map: a null and a reference to a null and to nothing'
+ROT_MIX='build issue 149: a page whose own /Rotate is a multiple of 90 is read under a node whose /Rotate is not and the other way round is refused'
+BUNDLE_ROT='build issue 149: a page whose /Rotate is 45 reaches the person through the bundle builder as a Refusal unreadable and writes nothing'
+EXHIBIT_ROT='build issue 149: a page whose /Rotate is 45 reaches the person through the exhibit set as a Refusal unreadable and writes nothing'
+BUNDLE_DEEP='build issue 149: a page that leads to a chain of 20000 dictionaries reaches the person through the bundle builder as a Refusal unreadable and writes nothing'
+EXHIBIT_DEEP='build issue 149: a page that leads to a chain of 20000 dictionaries reaches the person through the exhibit set as a Refusal unreadable and writes nothing'
+BUNDLE_KIDS='build issue 149: a root /Kids that is a number reaches the person through the bundle builder as a Refusal unreadable and writes nothing'
+EXHIBIT_KIDS='build issue 149: a root /Kids that is a number reaches the person through the exhibit set as a Refusal unreadable and writes nothing'
+DEEP_20000='build issue 149: a page whose /PieceInfo names the first of 20000 dictionaries each naming the next is refused and pdf-lib really overflows on it'
+DICT_LIMIT='build issue 149: a chain of dictionaries from a page of MOST_COPY_DEPTH is read and copies and one of MOST_COPY_DEPTH plus one is refused'
+ARRAYS='build issue 149: a chain of arrays from a page is measured as a chain of dictionaries is'
+STREAMS='build issue 149: a chain of streams through their dictionaries from a page is measured as a chain of dictionaries is'
+REFS='build issue 149: a chain of references that each name another reference from a page is measured as a chain of dictionaries is'
+MIXED='build issue 149: a chain of dictionaries and arrays and streams in turn from a page is measured as a chain of dictionaries is'
+TREE_5000='build issue 149: a page that names the root of a /Kids tree 5000 deep in an entry that is no /Parent is refused and pdf-lib really overflows on it'
+TREE_LIMIT='build issue 149: a /Kids tree from a page is measured by its nodes and their /Kids arrays: half MOST_COPY_DEPTH levels are read and one more is refused'
+ORDER='build issue 149: a chain of references is measured by the order pdf-lib copies in: a page that names each dictionary of a chain longer than MOST_COPY_DEPTH is refused'
+DIRECT='build issue 149: a chain deep in direct arrays is measured by every array and dictionary the copy goes into not only by the references'
+INHERITS='build issue 149: what a page inherits is followed: a /Resources of a node above it that leads to a chain of MOST_COPY_DEPTH plus one is refused'
+LINKED='build issue 149: a page that names another page as a link does is read and a chain of pages that each name the next is held to the limit as any chain is'
+NAMED_RING='build issue 149: a page named by a page whose own /Parent chain leads round in a ring is refused since pdf-lib climbs it to copy the page'
+NAMED_PARENT='build issue 149: a page named by a page is copied without its /Parent so a deep tree above it is not followed'
+SELF='build issue 149: a page that names itself from deep in its own direct entries is read since the copier takes each dictionary and array once'
+RING='build issue 149: a ring of references from a page is read and its load ends'
+HYPERLINKED='build issue 149: pages that each link to the next as a hyperlinked document does are read as far as the copy is safe and a chain past that is refused and really overflows'
+COST='build issue 149: a chain of 20000 is refused after about MOST_COPY_DEPTH lookups and a wide graph costs about as many as the objects it holds'
+SHARED='build issue 149: pages that name one chain walk it once between them and each page is held to the chain it meets'
+KIDS_ROOT='build issue 149: a root /Kids that is no array is refused as a number or a boolean or a string or a name or a dictionary or a null or a reference to one of them or to nothing or missing'
+KIDS_BELOW='build issue 149: a /Kids that is no array in a node below the root is refused at any depth the root reaches'
+KIDS_READ='build issue 149: a /Kids that is a reference to an array and a node that is no page tree node whose /Kids is a number are read as pdf-lib reads them'
+KIDS_NO_TYPE='build issue 149: a /Pages that is no page tree node written with no /Type is refused'
+KIDS_RING='build issue 149: a ring of /Kids is not walked for ever and a page tree of many nodes is read'
+STACK_OVERFLOW='build issue 135: any error from the page count but the one a page tree too deep for pdf-lib causes is thrown as itself and not refused'
+
+# The /Rotate guard.
+row rotate-unchecked "$ROT_OFF,$BUNDLE_ROT,$EXHIBIT_ROT" $F 'value instanceof PDFNumber && isQuarterTurn(value.asNumber())' 'value instanceof PDFNumber'
+row rotate-floored "$ROT_OFF" $F 'getRotation: () => ({ angle })' 'getRotation: () => ({ angle: Math.floor(angle) })'
+row rotate-negative-refused "$ROT_READ" $F 'getRotation: () => ({ angle })' 'getRotation: () => ({ angle: angle < 0 ? NaN : angle })'
+row rotate-inverted "$ROT_READ,$ROT_OFF" $F ".map === 'function'" ".map === 'undefined'"
+row rotate-none-refused "$ROT_NONE" $F 'isNone(value) || (value instanceof PDFNumber && isQuarterTurn(value.asNumber()))' 'value instanceof PDFNumber && isQuarterTurn(value.asNumber())'
+row rotate-inherited-first "$ROT_MIX" $F 'chain[i].get(key) || above.found[k]' 'above.found[k] || chain[i].get(key)'
+
+# The /Kids guard.
+row kids-check-gone "$KIDS_ROOT,$BUNDLE_KIDS,$EXHIBIT_KIDS" $F '    if (!kidsAreArrays(pdf)) throw unreadable();' ''
+row kids-root-only "$KIDS_BELOW" $F '        todo.push(kid);' ''
+row kids-refs-unread "$KIDS_BELOW" $F 'const kid = context.lookup(kids.get(i));' 'const kid = kids.get(i);'
+row kids-ref-to-array-refused "$KIDS_READ" $F 'const kids = context.lookup(todo.pop().get(KIDS));' 'const kids = todo.pop().get(KIDS);'
+row kids-any-dict "$KIDS_ROOT" $F 'if (!(kids instanceof PDFArray)) return false;' 'if (!(kids instanceof PDFArray || kids instanceof PDFDict)) return false;'
+row kids-null-passes "$KIDS_ROOT" $F 'if (!(kids instanceof PDFArray)) return false;' 'if (!(kids instanceof PDFArray || kids === PDFNull)) return false;'
+row kids-number-passes "$KIDS_ROOT" $F 'if (!(kids instanceof PDFArray)) return false;' 'if (!(kids instanceof PDFArray || kids instanceof PDFNumber)) return false;'
+row kids-string-passes "$KIDS_ROOT" $F 'if (!(kids instanceof PDFArray)) return false;' 'if (!(kids instanceof PDFArray || kids.constructor.name === "PDFString")) return false;'
+row kids-name-passes "$KIDS_ROOT" $F 'if (!(kids instanceof PDFArray)) return false;' 'if (!(kids instanceof PDFArray || kids.constructor.name === "PDFName")) return false;'
+row kids-boolean-passes "$KIDS_ROOT" $F 'if (!(kids instanceof PDFArray)) return false;' 'if (!(kids instanceof PDFArray || kids.constructor.name === "PDFBool")) return false;'
+row kids-missing-passes "$KIDS_ROOT" $F 'if (!(kids instanceof PDFArray)) return false;' 'if (!(kids instanceof PDFArray || kids === undefined)) return false;'
+row kids-no-type-root "$KIDS_NO_TYPE" $F '  if (!(root instanceof PDFPageTree)) return false;' ''
+row kids-every-dict-a-node "$KIDS_READ" $F 'if (kid instanceof PDFPageTree && !seen.has(kid)) {' 'if (kid instanceof PDFDict && !seen.has(kid)) {'
+# The ring is followed for a million steps, which stands for ever and ends the row.
+row kids-ring-followed "$KIDS_RING" $F 'if (kid instanceof PDFPageTree && !seen.has(kid)) {' 'if (kid instanceof PDFPageTree && (globalThis.ringSteps = (globalThis.ringSteps || 0) + 1) < 1000000) {'
+row kids-catch-widened "$STACK_OVERFLOW" $F '      if (isStackOverflow(error)) throw unreadable();' '      throw unreadable();'
+
+# The limit and the walk.
+row walk-gone "$DEEP_20000,$DICT_LIMIT,$BUNDLE_DEEP,$EXHIBIT_DEEP" $F ' && copiesWithinReach(pdf.context, nodes, known);' ';'
+row limit-one-short "$DICT_LIMIT,$HYPERLINKED" $F 'stack.length > MOST_COPY_DEPTH)) return false;' 'stack.length >= MOST_COPY_DEPTH)) return false;'
+row limit-one-over "$DICT_LIMIT,$HYPERLINKED" $F 'stack.length > MOST_COPY_DEPTH)) return false;' 'stack.length > MOST_COPY_DEPTH + 1)) return false;'
+row limit-far-off "$COST" $F 'stack.length > MOST_COPY_DEPTH)) return false;' 'stack.length > 40 * MOST_COPY_DEPTH)) return false;'
+# The limit of the climb, which was the walk's before the review of build issue 149 found it too low for linked pages.
+row limit-is-the-climbs "$HYPERLINKED" $F 'const MOST_COPY_DEPTH = 512;' 'const MOST_COPY_DEPTH = decodeCap.MOST_NESTED;'
+row limit-too-high "$HYPERLINKED,$DICT_LIMIT" $F 'const MOST_COPY_DEPTH = 512;' 'const MOST_COPY_DEPTH = 4096;'
+row walk-arrays-skipped "$ARRAYS,$TREE_5000" $F 'if (at instanceof PDFArray) return at.asArray();' 'if (at instanceof PDFArray) return [];'
+row walk-streams-skipped "$STREAMS" $F 'if (at instanceof PDFStream) return at.dict.entries().map(([, value]) => value);' 'if (at instanceof PDFStream) return [];'
+row walk-ref-to-ref-skipped "$REFS" $F '      if (at instanceof PDFRef) return { entries: [at], next: 0 };' '      if (at instanceof PDFRef) return undefined;'
+row walk-direct-arrays-skipped "$DIRECT" $F 'if (at instanceof PDFArray) return at.asArray();' 'if (at instanceof PDFArray) return at.asArray().filter((v) => v instanceof PDFRef);'
+row walk-dicts-skipped "$DICT_LIMIT,$MIXED" $F 'if (at instanceof PDFDict) return at.entries().map(([, value]) => value);' 'if (at instanceof PDFDict) return [];'
+row walk-by-nearest-route "$ORDER" $F 'const next = enter(top.entries[top.next++]);' 'const next = enter(top.entries[top.entries.length - 1 - top.next++]);'
+row walk-inherited-skipped "$INHERITS" $F '...INHERITED.flatMap(([key], k) => (!at.get(key) && found[k] ? [found[k]] : []))' '...[]'
+row walk-parent-followed "$NAMED_PARENT" $F '.filter(([key]) => key !== PARENT).map' '.map'
+row walk-named-page-unclimbed "$NAMED_RING" $F '    if (found === null) return null;' '    if (found === null) return [];'
+row walk-rings-followed "$RING" $F '      if (refs.has(value)) return undefined;' ''
+row walk-objects-twice "$SELF" $F '      if (objects.has(at)) return undefined;' ''
+row walk-taken-per-page "$SHARED" $F '    const stack = [{ entries, next: 0 }];' '    refs.clear();
+    objects.clear();
+    const stack = [{ entries, next: 0 }];'
+row walk-linked-pages-unwalked "$LINKED" $F '    if (!(at instanceof PDFDict || at instanceof PDFArray || at instanceof PDFStream)) return undefined;' '    if (!(at instanceof PDFDict || at instanceof PDFArray || at instanceof PDFStream) || at instanceof PDFPageLeaf) return undefined;'

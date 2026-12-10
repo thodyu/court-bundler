@@ -1,0 +1,47 @@
+#!/usr/bin/env node
+'use strict';
+
+// Resets the demo before each run (spec section 6): empties the demo matter folder
+// and makes the demo's fixtures in it again from the seed, each in
+// <folder>/<name>/. It empties only a folder it made itself, which holds its
+// marker file court-bundler-demo-matter.txt, or an empty one, and refuses any
+// other. A new folder is made. The firm calendar of the root beside the folder,
+// <root>\.court-bundler\calendar\, is emptied too, but only when the root holds
+// the same marker file, which demo-reset writes only in a root it made itself.
+// Nothing else in the root is touched. Only in that root, it also records the
+// demo's two synthetic users, and the inputs each demo fixture is built from as
+// events in the demo matter, which the app's screens offer in their lists.
+//
+// Usage: node tools/demo-reset <demo matter folder> [--seed <integer>] [name ...]
+//
+// --seed  default 1, as fixtures/generate takes it.
+// name    the fixtures to make, by default the demo's: state-agreed,
+//         state-disputed, broken-state, aff-state-11 and aff-state-10.
+//         state-agreed needs Poppler's pdftoppm on the PATH.
+// Exit 0 when the folder is reset, 1 on a refusal or a failure, 2 on a usage error.
+
+const { demoReset, DEMO_FIXTURES } = require('./lib/demo-reset');
+
+function usage(message) {
+  console.error(`demo-reset: ${message}`);
+  console.error('usage: demo-reset <demo matter folder> [--seed <integer>] [name ...]');
+  process.exit(2);
+}
+
+const args = process.argv.slice(2);
+let folder = null;
+let seed = '1';
+const names = [];
+for (let i = 0; i < args.length; i++) {
+  if (args[i] === '--seed') seed = args[++i];
+  else if (args[i].startsWith('--')) usage(`unknown option ${args[i]}`);
+  else if (folder === null) folder = args[i];
+  else names.push(args[i]);
+}
+if (folder === null) usage('name the demo matter folder');
+if (!/^\d+$/.test(seed || '')) usage(`--seed needs a whole number, not ${JSON.stringify(seed ?? '')}`);
+
+demoReset({ folder, seed, names: names.length ? names : DEMO_FIXTURES, log: (line) => console.log(line) }).catch((error) => {
+  console.error(`demo-reset: ${error.message}`);
+  process.exit(1);
+});

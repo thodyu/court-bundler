@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" role="img" aria-labelledby="t">
+  <title id="t">Court Bundler, the logo: a bundle of round sheets, two of them drawn as the letters C and B, drawn for 16 px</title>
+  <!-- The logo the maintainer picked, L5 with no index tab (build issue 205,
+       ruling 9), on whole pixels of a grid of 16, with no pixel part covered. The sheet
+       at the back shows its top and left edges, 1 px wide, with a white edge
+       of 1 px to the left. The C is 9 by 13 px in strokes 2 px wide, with a
+       white edge of 1 px all round it, so that it holds on a dark ground. The
+       B is 7 by 7 px over the C's open side, with uprights 2 px wide, bars
+       1 px wide and a white edge of 1 px. Each corner is rounded by leaving
+       out its corner pixel, the radius a 16 px grid can show. Against L5's
+       drawing for 16 px the tab and its white edge are gone, and the rest is
+       1 px further right, which centres the ink across the grid and leaves
+       room for the back sheet's white edge on the left. The top of the back
+       sheet is on the grid's first row, with no room for a white edge, so on
+       a dark ground only its left edge shows. -->
+  <g id="mark">
+    <path d="M0 1h1v12H0z" fill="#ffffff"/>
+    <path d="M2 0h9v1h1v13H2v-1H1V1h1z" fill="#ffffff"/>
+    <path d="M2 0h9v1H2v12H1V1h1z" fill="#0b0b0c"/>
+    <path d="M2 1h11v15H2z" fill="#ffffff"/>
+    <path d="M4 2h7v1h1v1H5v9h7v1h-1v1H4v-1H3V3h1z" fill="#0b0b0c"/>
+    <path d="M6 4h9v9H6z" fill="#ffffff"/>
+    <path d="M8 5h4v1h1v2h1v3h-1v1H8v-1H7V6h1z" fill="#0b0b0c"/>
+    <path d="M9 6h2v2H9zM9 9h3v2H9z" fill="#ffffff"/>
+  </g>
+</svg>

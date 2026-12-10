@@ -1,0 +1,55 @@
+{
+  "name": "broken-state",
+  "holds": "Spec section 5.2: two files with their build records. The agreed file builds the first 20 documents of state-agreed with four faults. The disputed file builds state-disputed with its index pages left out.",
+  "matter": {
+    "court": "IN THE STATE COURTS OF THE REPUBLIC OF SINGAPORE",
+    "caseNumber": "DC/OC 0000/2026 (synthetic)",
+    "title": "Alpha Synthetic Pte Ltd v Beta Synthetic Pte Ltd",
+    "claimant": "Alpha Synthetic Pte Ltd",
+    "defendant": "Beta Synthetic Pte Ltd",
+    "firm": "Example Firm (synthetic)"
+  },
+  "files": [
+    {
+      "file": "agreed.pdf",
+      "buildRecord": "agreed.pdf.build.json",
+      "source": "state-agreed",
+      "documents": 20,
+      "bundleDate": "2026-09-01",
+      "filingParty": "Claimant",
+      "cover": true,
+      "faults": [
+        {
+          "kind": "stamp-missing",
+          "page": 37
+        },
+        {
+          "kind": "stamp-top-left",
+          "page": 50
+        },
+        {
+          "kind": "bookmark-missing",
+          "entry": 20
+        },
+        {
+          "kind": "bookmark-trailing-space",
+          "entry": 7
+        }
+      ]
+    },
+    {
+      "file": "disputed.pdf",
+      "buildRecord": "disputed.pdf.build.json",
+      "source": "state-disputed",
+      "documents": 8,
+      "bundleDate": "2026-09-01",
+      "filingParty": "Claimant",
+      "cover": true,
+      "faults": [
+        {
+          "kind": "index-left-out"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+# Broken copies of the check build issue 206 added to test/app/page.test.js (ruling 1): the top bar shows the mark of
+# docs/logo/mark-bar.svg before the wordmark, path for path at its own size, hidden from a screen reader, filled in ink and
+# the panel's white by their tokens, and no other rule names the mark or sets a fill or a stroke. Each row breaks the page, a stylesheet or a token in
+# one way, and the test named in the row must go red. The page's other cases are older than this table and have no rows.
+# Run with a broken-copy runner that reads this table. The runner is not in this repository.
+MUTANT_TREE=../..
+MUTANT_CMD=(node --test --test-name-pattern={cases} test/app/page.test.js)
+
+H=app/renderer/index.html
+C=app/renderer/style.css
+
+MARK='the top bar shows the mark of docs/logo/mark-bar.svg before the wordmark with its paths filled in ink and white only'
+
+# The drawing in the page.
+row M_ID "$MARK" $H '<svg id="logo-mark" class="mark"' '<svg id="logo-mark" class="logo"'
+row M_SIZE "$MARK" $H 'width="17" height="20" aria-hidden' 'width="34" height="40" aria-hidden'
+row M_HIDDEN "$MARK" $H 'aria-hidden="true" focusable="false">' 'focusable="false">'
+row M_PATH "$MARK" $H '<path class="paper" d="M7 5h10v13H7z"/>' '<path class="paper" d="M7 5h9v13H7z"/>'
+row M_CLASS "$MARK" $H '<path class="paper" d="M2 2h13v18H2z"/>' '<path class="ink" d="M2 2h13v18H2z"/>'
+row M_DROP "$MARK" $H '        <path class="paper" d="M10 8h3v2h-3zM10 12h4v3h-4z"/>
+' ''
+row M_FILL_ATTR "$MARK" $H '<path class="ink" d="M9 6h5v1h1v3h1v6h-1v1H9v-1H8V7h1z"/>' '<path class="ink" d="M9 6h5v1h1v3h1v6h-1v1H9v-1H8V7h1z" fill="red"/>'
+row M_AFTER "$MARK" $H '    <div class="brand">
+      <svg id="logo-mark"' '    <div class="brand">
+      <h1>Court Bundler</h1>
+      <svg id="logo-mark"'
+row M_HOLDER "$MARK" $H '      <h1>Court Bundler</h1>
+    </div>' '    </div>
+    <h1>Court Bundler</h1>'
+
+# Its colours.
+row C_SIGNAL "$MARK" $C '.mark .ink {
+  fill: var(--ink);' '.mark .ink {
+  fill: var(--signal);'
+row C_PANEL "$MARK" $C '.mark .paper {
+  fill: var(--surface-panel);' '.mark .paper {
+  fill: var(--surface-ground);'
+row C_GAP "$MARK" $C '  align-items: center;
+  gap: var(--space-2);
+}
+
+.brand > .mark {' '  align-items: center;
+  gap: var(--space-3);
+}
+
+.brand > .mark {'
+row C_SHRINK "$MARK" $C '.brand > .mark {
+  flex: none;' '.brand > .mark {
+  flex: 1;'
+row C_OTHER "$MARK" app/renderer/check-report.css '#check-saved {
+  flex: 1 1 0;' 'header svg path {
+  opacity: 0.5;
+}
+
+#check-saved {
+  flex: 1 1 0;'
+row C_STROKE "$MARK" app/renderer/working-screens.css '#licences-texts pre {' '#licences-texts pre {
+  stroke: var(--ink);'
+row T_PANEL "$MARK" app/renderer/tokens.css '  --surface-panel: #ffffff;' '  --surface-panel: #fefefe;'

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 17 20" role="img" aria-labelledby="t">
+  <title id="t">Court Bundler, the logo: a bundle of round sheets, two of them drawn as the letters C and B, drawn for the top bar</title>
+  <!-- The logo the maintainer picked, L5 with no index tab (build issue 205,
+       ruling 9), for the app's top bar, on whole pixels at 20 px high: twice the cap
+       height of the 14 px wordmark beside it, as in the lockup, with strokes
+       2 px wide and no pixel part covered. The sheet at the back shows its
+       top and left edges. The C is 11 by 17 px and the B 8 by 11 px over its
+       open side, with a middle bar 2 px wide. Each corner is rounded by
+       leaving out its corner pixel. A white gap of 1 px parts each sheet from
+       the one behind it, and the B has a white edge of 1 px. Against L5's
+       drawing for the top bar the tab and its white edge are gone, and the
+       viewBox, the box of the ink and of the B's white edge, is 17 px wide
+       where L5's was 19, so the B keeps its white edge on the right. -->
+  <g id="mark">
+    <path d="M1 0h12v1h1v16H1v-1H0V1h1z" fill="#ffffff"/>
+    <path d="M1 0h11v1h1v1H2v15H0V1h1z" fill="#0b0b0c"/>
+    <path d="M2 2h13v18H2z" fill="#ffffff"/>
+    <path d="M4 3h9v1h1v1H5v13h9v1h-1v1H4v-1H3V4h1z" fill="#0b0b0c"/>
+    <path d="M7 5h10v13H7z" fill="#ffffff"/>
+    <path d="M9 6h5v1h1v3h1v6h-1v1H9v-1H8V7h1z" fill="#0b0b0c"/>
+    <path d="M10 8h3v2h-3zM10 12h4v3h-4z" fill="#ffffff"/>
+  </g>
+</svg>

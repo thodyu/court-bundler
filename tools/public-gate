@@ -1,0 +1,136 @@
+#!/usr/bin/env node
+'use strict';
+
+// The public gate: one command over the exact tree that is to be made public. It prints one line per
+// finding and exits 1 on any finding, so a clean tree prints nothing and exits 0.
+//
+//   gitleaks           A finding of the pinned gitleaks binary, run as `gitleaks dir` on the tree, or a
+//                      .gitleaksignore at its root, which gitleaks would read and which could hide one.
+//   email              An address whose domain is not example.invalid or a name under it. The name of a
+//                      double-density image (a name, an @, a digit run and x, then an image extension)
+//                      is no address.
+//   windows-user-path  A path under a drive's Users folder, with either slash or as the admin share of
+//                      a drive (\\host\c$\Users\<user>), but not one of GitHub's runner accounts.
+//   machine-name       A name given with --machine, in a line or in the path of a file.
+//   personal-name      A name given with --name, in a line or in the path of a file.
+//   binary-file        A PDF, Word, Excel, PowerPoint, image, zip, gzip or 7z file, by its extension or
+//                      by its first bytes (for a PDF, its header anywhere in the first 1024 bytes),
+//                      unless its path is a line of tools/public-gate-allow.txt in the tree.
+//   too-large          A file too long to read as text, which the gate did not search.
+//
+// A finding line is `<path>:<line>: <kind>`, with no `:<line>` for a whole file. It never holds the text
+// that matched. Each part of a printed path that matches a --name or --machine value, as it stands or
+// written with %XX escapes, is printed as ***, in every finding line and in every stderr line that
+// names a path, and the first line of gitleaks' stderr is masked before it is cut to 200 characters.
+// A name matches without regard to case where the characters on each side are not letters. The names
+// are read from the command line only. Every line of every file that is read is searched, as UTF-8 or,
+// after a byte order mark, as UTF-16 or UTF-32, once as it stands and once with its %XX escapes decoded. A file too long to read is a `too-large`
+// finding, and a file that is neither a regular file nor a link is skipped with a line on stderr. A link
+// in the tree is searched by the text of its target and never followed. The allow-list is the one file
+// read through a link, by its real path, and only when that path stays inside the tree. The tree
+// should be a copy made with `git archive`, with no .git folder.
+//
+// gitleaks is a file a person saved: the Linux tarball of the release. It is read once. Its SHA-256 is
+// checked against GITLEAKS_SHA256 in .github/workflows/ci.yml, the pin CI uses, and the bytes that
+// were checked are unpacked into a temporary folder, which is removed at the end. Nothing is
+// downloaded. A tarball that does not match is a usage error and nothing is scanned. gitleaks runs with
+// a config file of the gate's own, its own empty ignore folder and its allow comments ignored.
+//
+// Usage: node tools/public-gate <tree> --gitleaks <file> [--ci <file>] [--name <text>]... [--machine <text>]...
+//
+// --gitleaks  gitleaks_<version>_linux_x64.tar.gz, saved by hand. Required.
+// --ci        the file that holds GITLEAKS_SHA256, default .github/workflows/ci.yml in this repository.
+// --name      a personal name, once or more.
+// --machine   a machine name, once or more.
+// Exit 0 on a clean tree, 1 on any finding, on a problem named on stderr (an allow-list that is not
+// read, an allow-list line that names no file) or when gitleaks fails (a failure is never a clean
+// tree), 2 on a usage error or a tarball that is not the pinned one.
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { UsageError, GateError, checkTarball, runGitleaks, scanTree, formatFindings, makeMask } = require('./lib/public-gate');
+
+const USAGE = 'usage: public-gate <tree> --gitleaks <file> [--ci <file>] [--name <text>]... [--machine <text>]...';
+
+// Set once the names are known, so the catch below can mask a message of an error nobody expected.
+let mask = (text) => text;
+
+// Reads every argument, then reports the first problem, so all the names are known to mask it with.
+// A problem is a function of the mask, since it may hold text of the command line.
+function parseArgs(argv) {
+  const options = {
+    tree: undefined,
+    gitleaks: undefined,
+    ci: path.join(__dirname, '..', '.github', 'workflows', 'ci.yml'),
+    names: [],
+    machines: [],
+  };
+  let problem;
+  const fail = (message) => {
+    if (problem === undefined) problem = message;
+  };
+  let i = 0;
+  // A flag's value is the next argument, which is not another flag.
+  const value = (flag) => {
+    const next = argv[i + 1];
+    if (next === undefined || next.startsWith('--') || next.trim() === '') {
+      fail(() => `${flag} needs a value`);
+      return undefined;
+    }
+    i++;
+    return next;
+  };
+  const add = (list, flag) => {
+    const next = value(flag);
+    if (next !== undefined) list.push(next);
+  };
+  for (; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--gitleaks') options.gitleaks = value(arg);
+    else if (arg === '--ci') options.ci = value(arg);
+    else if (arg === '--name') add(options.names, arg);
+    else if (arg === '--machine') add(options.machines, arg);
+    // An option is named up to any equals sign, so --name=<text> does not print the text.
+    else if (arg.startsWith('--')) fail((m) => `unknown option ${m(arg.split('=')[0])}`);
+    else if (options.tree === undefined) options.tree = arg;
+    else fail(() => 'unexpected argument, only one tree folder is allowed');
+  }
+  if (options.tree === undefined) fail(() => 'a tree folder is required');
+  if (options.gitleaks === undefined) fail(() => '--gitleaks is required');
+  return { options, problem };
+}
+
+function main(argv) {
+  const { options, problem } = parseArgs(argv);
+  mask = makeMask(options.names, options.machines);
+  if (problem) throw new UsageError(problem(mask));
+  if (!fs.existsSync(options.tree) || !fs.statSync(options.tree).isDirectory()) {
+    throw new UsageError(`the tree ${mask(options.tree)} is not a folder`);
+  }
+  const tree = path.resolve(options.tree);
+  const saved = checkTarball({ tarball: options.gitleaks, ciPath: options.ci, mask });
+  const leakFindings = runGitleaks({ saved, tree, mask });
+  if (options.names.length === 0 && options.machines.length === 0) {
+    console.error('public-gate: no --name or --machine given, so the personal-name and machine-name searches were skipped');
+  }
+  const { findings, skipped, problems } = scanTree(tree, { names: options.names, machines: options.machines, mask });
+  for (const file of skipped) console.error(`public-gate: skipped ${mask(file)}, it is not a regular file or a link`);
+  for (const text of problems) console.error(`public-gate: ${text}`);
+  const lines = formatFindings([...leakFindings, ...findings], mask);
+  for (const line of lines) console.log(line);
+  return lines.length === 0 && problems.length === 0 ? 0 : 1;
+}
+
+try {
+  process.exitCode = main(process.argv.slice(2));
+} catch (error) {
+  // A UsageError and a GateError hold masked text. Any other error is printed through the mask.
+  const known = error instanceof UsageError || error instanceof GateError;
+  console.error(`public-gate: ${known ? error.message : mask(error.message)}`);
+  if (error instanceof UsageError) {
+    if (error.showUsage) console.error(USAGE);
+    process.exitCode = 2;
+  } else {
+    process.exitCode = 1;
+  }
+}

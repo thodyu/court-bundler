@@ -1,0 +1,809 @@
+/* The app's page (build issue 201, spec 12.2): the shell of layout E2 and the Matter
+   screen, in the tokens of tokens.css. The shell is a top bar across the
+   window, a rail of the screens down its left, and the open screen beside the
+   rail, which alone scrolls. Every colour, size of type and family here is a
+   token (test/app/tokens.test.js). */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* A screen or a row that is hidden stays hidden, whatever its display is set to. */
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  display: grid;
+  grid-template-columns: var(--rail-width) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+  font-family: var(--font-sans);
+  font-size: var(--text-md);
+  line-height: var(--leading);
+  color: var(--ink);
+  background: var(--surface-ground);
+  font-variant-numeric: tabular-nums;
+  accent-color: var(--ink);
+  caret-color: var(--ink);
+  scrollbar-color: var(--line-control) var(--surface-ground);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--solid);
+  color: var(--on-solid);
+}
+
+/* The focus, shown however it came. A date or time input matches neither
+   :focus nor :focus-visible, since a field inside it holds the focus, but it
+   matches :focus-within. */
+:focus-visible,
+input:focus-within,
+select:focus,
+textarea:focus {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* The top bar: the logo's mark, the wordmark, the tagline, the release marker,
+   the acting user and the switch of the acting user. It does not scroll. The
+   demo-mode notice is the Deadlines screen's own (build issue 204, ruling 2). */
+header {
+  grid-column: 1 / -1;
+  background: var(--surface-panel);
+  border-bottom: 1px solid var(--line);
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-height: var(--bar-height);
+  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-5);
+}
+
+/* The logo's mark beside the wordmark (build issue 206), docs/logo/mark-bar.svg
+   at its own size, 17 by 20 px on whole pixels, in ink on the panel's white.
+   The two are held together 8 px apart, whatever the bar's own gap. */
+.brand {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.brand > .mark {
+  flex: none;
+}
+
+.mark .ink {
+  fill: var(--ink);
+}
+
+.mark .paper {
+  fill: var(--surface-panel);
+}
+
+h1 {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-title);
+  white-space: nowrap;
+}
+
+.sep {
+  color: var(--ink-3);
+}
+
+/* The tagline takes a second line when the acting user's name leaves it no
+   room for one, so no word of it is cut (build issue 204). */
+#tagline {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  color: var(--ink-3);
+  line-height: var(--leading-tight);
+  text-wrap: balance;
+}
+
+.top-right {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+/* The top bar's controls are smaller than a screen's, so the bar stays the name's. */
+.top-right label,
+.top-right select,
+.top-right button {
+  font-size: var(--text-sm);
+}
+
+.top-right select,
+.top-right button {
+  height: var(--control-height-sm);
+}
+
+#release-marker {
+  display: inline-flex;
+  align-items: center;
+  height: var(--tag-height);
+  margin: 0 var(--space-2) 0 0;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+#acting {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+#acting-user {
+  min-width: var(--select-width);
+}
+
+/* The rail: one list of the screens, each with its name and one plain line.
+   Tab enters it once, at the open screen's item, and the arrow keys move
+   within it (app.js). The open screen's item is marked by its ground and a
+   rule down its left edge. */
+#rail {
+  grid-column: 1;
+  grid-row: 2;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-2);
+  background: var(--surface-panel);
+  border-right: 1px solid var(--line);
+}
+
+#rail ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-height: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#rail li:last-child {
+  margin-top: auto;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line);
+}
+
+#rail button {
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  font-weight: var(--weight-regular);
+  text-align: left;
+  white-space: normal;
+}
+
+/* Licences, at the foot of the rail, is named and has no line. */
+#rail li:last-child button {
+  color: var(--ink-2);
+  font-weight: var(--weight-medium);
+}
+
+#rail button:hover,
+#rail button[aria-current="page"] {
+  background: var(--surface-hover);
+  box-shadow: inset 2px 0 0 var(--ink);
+}
+
+.rail-name {
+  display: block;
+  font-weight: var(--weight-bold);
+}
+
+.rail-line {
+  display: block;
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  line-height: var(--leading-snug);
+}
+
+/* The work area: the open screen and, after it, the standing disclaimer, and
+   under them the status line, which does not scroll. The open screen fills the
+   work area and no more, so the disclaimer lies one scroll below it. Within a
+   screen, its title bar and the band under it (a notice, the Check report's
+   form and the counts of its report) stay in place, and under them the list and
+   the detail each scroll on their own (build issue 220): a list stays beside a
+   long detail, and an item the arrow keys reach is scrolled into the list's
+   view without moving the detail. */
+#work {
+  display: flex;
+  flex-direction: column;
+  grid-column: 2;
+  grid-row: 2;
+  min-width: 0;
+  min-height: 0;
+}
+
+#scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+}
+
+main {
+  display: flex;
+  flex: 0 0 100%;
+  flex-direction: column;
+  min-height: 0;
+}
+
+main > section {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* What stays in place over the panes. The Check report's place for its report
+   grows as the panes do (check-report.css). */
+main > section > :not(.panes) {
+  flex: none;
+}
+
+#status {
+  display: flex;
+  align-items: center;
+  min-height: var(--status-height);
+  margin: 0;
+  padding: var(--space-1) var(--space-5);
+  border-top: 1px solid var(--line);
+  background: var(--surface-panel);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+footer {
+  padding: var(--space-4) var(--space-5);
+  border-top: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+#disclaimer {
+  max-width: var(--measure-wide);
+  margin: 0;
+}
+
+/* A screen's title, in a bar across the top of the work area. The title is
+   given the focus when its screen opens. */
+.work-h {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--head-height);
+  margin: 0;
+  padding: 0 var(--space-5);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-panel);
+}
+
+h2 {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-title);
+  line-height: var(--leading-tight);
+}
+
+h3 {
+  margin: var(--space-5) 0 var(--space-2);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+}
+
+h4 {
+  margin: var(--space-4) 0 var(--space-1);
+  font-size: var(--text-md);
+  font-weight: var(--weight-bold);
+}
+
+p {
+  margin: var(--space-2) 0;
+}
+
+/* Controls. */
+button,
+input,
+select,
+textarea {
+  height: var(--control-height);
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius);
+  background: var(--surface-panel);
+  color: var(--ink);
+  font: inherit;
+}
+
+button {
+  padding: 0 var(--space-3);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+button:hover {
+  background: var(--surface-hover);
+}
+
+/* A pressed button darkens its edge. */
+button:active {
+  border-color: var(--ink);
+}
+
+input,
+select,
+textarea {
+  padding: 0 var(--space-2);
+}
+
+label {
+  margin-right: var(--space-1);
+  color: var(--ink-2);
+}
+
+button.solid {
+  border-color: var(--solid);
+  background: var(--solid);
+  color: var(--on-solid);
+}
+
+button.solid:hover,
+button.solid:active {
+  border-color: var(--solid-hover);
+  background: var(--solid-hover);
+}
+
+button:disabled,
+select:disabled,
+input:disabled {
+  border-color: var(--line-2);
+  background: var(--surface-ground);
+  color: var(--ink-3);
+  cursor: default;
+}
+
+/* A move the bundle's Order list cannot make. Its button stays in the Tab order,
+   so the focus can stay on it after a move, and a press says why (build issue 30). */
+button[aria-disabled="true"] {
+  border-color: var(--line-2);
+  color: var(--ink-3);
+}
+
+fieldset {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-1) var(--space-4) var(--space-2);
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  background: var(--surface-panel);
+}
+
+legend {
+  padding: 0 var(--space-1);
+  font-weight: var(--weight-bold);
+}
+
+/* A list of terms with their values. */
+dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-1) var(--space-4);
+  margin: var(--space-2) 0;
+}
+
+dt {
+  color: var(--ink-2);
+  font-weight: var(--weight-medium);
+}
+
+dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface-panel);
+}
+
+th,
+td {
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+th {
+  background: var(--surface-sunk);
+  color: var(--ink-2);
+  font-weight: var(--weight-medium);
+}
+
+pre {
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-panel);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+}
+
+summary {
+  padding: var(--space-1) 0;
+  cursor: pointer;
+}
+
+iframe {
+  width: 100%;
+  height: 30rem;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  background: var(--surface-panel);
+}
+
+/* The Matter screen: its title with the button that chooses the matter, the
+   plain notice, and under them a list beside its detail. The list is the open
+   matter and its saved inputs, or what to do when none is open. The detail is
+   where the matter's data lives, the rules in use, and this PC. */
+#choose-matter {
+  margin-left: auto;
+}
+
+/* The notice keeps a line a person can read, however wide the window. */
+#plain-notice {
+  margin: 0;
+  padding: var(--space-3) max(var(--space-5), calc(100% - var(--measure-wide) - var(--space-5))) var(--space-3) var(--space-5);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-sunk);
+}
+
+/* A list beside its detail, each of which scrolls on its own. A detail is a
+   stop of the Tab order, so the arrow keys scroll it, and its focus ring is
+   drawn inside it, where the work area does not cut it. */
+.panes {
+  display: grid;
+  flex: 1 1 0;
+  grid-template-columns: minmax(0, var(--list-width)) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+}
+
+.panes > :is(.list, .detail) {
+  min-height: 0;
+  overflow: auto;
+}
+
+/* A pane meets the work area's edge, which would cut off a ring drawn
+   outside it, so a pane that takes the focus draws its ring inside. */
+.panes > :is(.list, .detail):focus-visible {
+  outline-offset: -2px;
+}
+
+.list {
+  min-width: 0;
+  border-right: 1px solid var(--line);
+  background: var(--surface-panel);
+}
+
+.list-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--space-6);
+  margin: 0;
+  padding: 0 var(--space-4);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-sunk);
+  color: var(--ink-3);
+}
+
+.list-h,
+.list-h h3 {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+
+.list-h h3 {
+  margin: 0;
+}
+
+.item,
+#matter-inputs li {
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+/* The open matter is the list's selected item: the detail beside it is its. */
+.item {
+  background: var(--surface-hover);
+  box-shadow: inset 2px 0 0 var(--ink);
+}
+
+.item p {
+  margin: 0;
+}
+
+#matter-folder-name {
+  font-weight: var(--weight-bold);
+}
+
+#matter-folder,
+.kind {
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}
+
+#matter-inputs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#matter-inputs li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.kind {
+  flex: none;
+  white-space: nowrap;
+}
+
+#matter-empty,
+#matter-no-inputs {
+  max-width: var(--measure);
+  margin: 0;
+  padding: var(--space-4);
+  color: var(--ink-2);
+}
+
+.detail {
+  min-width: 0;
+  padding: var(--space-4) var(--space-5) var(--space-5);
+}
+
+#matter-name {
+  margin: 0;
+  font-size: var(--text-2xl);
+  letter-spacing: var(--tracking-display);
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+
+/* A part of the detail is named as a part of the list is. The Matter detail's
+   title is left out with no weight of its id, so a state's heading, whose rule
+   comes later, keeps the shell's look of a state (review-220, F1). */
+.detail h3:where(:not(#matter-name)),
+.detail h4 {
+  margin: var(--space-5) 0 var(--space-1);
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+
+/* With no matter open, the detail starts at the rules. */
+#matter-detail[hidden] + h3 {
+  margin-top: 0;
+}
+
+/* The detail's terms and values, each pair on a ruled row. */
+.kv {
+  grid-template-columns: var(--term-width) minmax(0, 1fr);
+  gap: 0;
+  max-width: var(--measure-wide);
+  margin: 0;
+}
+
+.kv dt,
+.kv dd {
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.kv dt {
+  padding-right: var(--space-3);
+  color: var(--ink-3);
+  font-weight: var(--weight-regular);
+}
+
+.kv dd {
+  white-space: pre-line;
+}
+
+.kv dt:last-of-type,
+.kv dd:last-of-type {
+  border-bottom: 0;
+}
+
+/* A status in its own words, with a mark before them, the same on every screen
+   (build issue 220): a check line's on the Check report, the Bundle and the Exhibit
+   set, and a date's on the Deadlines screen. A .st names its status in
+   data-status, as the engine words it, on itself or on the row it lies in
+   (below). The marks differ in shape and weight, so a status is not told by
+   colour alone: a filled square for fail, warn and
+   a date confirmed or directed, an open square for what a lawyer must judge,
+   an open circle for what waits on a person (needs a person, a proposed date),
+   a faint open square for not triggered, and a pale square for pass. A fact
+   whose value is a fail (the tally of a build's checks, a checksum check that
+   does not match) carries the mark of a fail before its value. In a table of
+   check lines (a build's result) the word has no status of its own: it takes
+   its row's, which is the line's own, so a row marked a fail has its word and
+   its mark drawn as a fail's. */
+.st {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+
+.st::before,
+dd[data-status="fail"]::before {
+  flex: none;
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: 1px;
+  background: var(--ink-2);
+  content: "";
+}
+
+dd[data-status="fail"]::before {
+  display: inline-block;
+  margin-right: var(--space-2);
+  vertical-align: middle;
+}
+
+.st[data-status="warn"]::before,
+tr[data-status="warn"] .st::before {
+  background: var(--ink);
+}
+
+.st:is([data-status="needs a lawyer"], [data-status="needs a person"], [data-status="not triggered"], [data-status="proposed"])::before,
+tr:is([data-status="needs a lawyer"], [data-status="needs a person"], [data-status="not triggered"]) .st::before {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--ink-2);
+}
+
+.st[data-status="needs a person"]::before,
+.st[data-status="proposed"]::before,
+tr[data-status="needs a person"] .st::before {
+  border-radius: 50%;
+}
+
+.st[data-status="not triggered"]::before,
+tr[data-status="not triggered"] .st::before {
+  box-shadow: inset 0 0 0 1.5px var(--line-control);
+}
+
+.st[data-status="pass"]::before,
+tr[data-status="pass"] .st::before {
+  background: var(--line-2);
+}
+
+/* The one use of the signal colour in the shell: a status that is fail. */
+.st[data-status="fail"],
+tr[data-status="fail"] .st {
+  color: var(--signal);
+}
+
+.st[data-status="fail"]::before,
+tr[data-status="fail"] .st::before,
+dd[data-status="fail"]::before {
+  background: var(--signal);
+}
+
+/* A state of a screen that is not a result: nothing yet, work in hand, or what
+   could not be done. It names the state, then says what to do or what is
+   happening, the same way on every screen (build issue 220). Work in hand has a
+   line that crosses its top, still for a person who asks for less motion. What
+   could not be done has a mark before its name, and its reason in ink, so it
+   is told from nothing yet by more than its words. */
+.state {
+  position: relative;
+  max-width: var(--measure);
+  color: var(--ink-2);
+}
+
+.state :is(h3, h4) {
+  margin: 0 0 var(--space-1);
+  color: var(--ink);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.state p {
+  margin: 0 0 var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.state.working {
+  overflow: hidden;
+  padding-top: var(--space-3);
+}
+
+.state.working::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 25%;
+  height: 2px;
+  background: var(--ink);
+  animation: working 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  content: "";
+}
+
+@keyframes working {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(400%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .state.working::before {
+    width: 100%;
+    animation: none;
+  }
+}
+
+.state.failed :is(h3, h4)::before {
+  display: inline-block;
+  width: var(--space-2);
+  height: var(--space-2);
+  margin-right: var(--space-2);
+  border-radius: 1px;
+  background: var(--ink);
+  content: "";
+}
+
+.state.failed :is(h3, h4) + p {
+  color: var(--ink);
+}

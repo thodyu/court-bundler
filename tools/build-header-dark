@@ -1,0 +1,36 @@
+#!/usr/bin/env node
+'use strict';
+
+// Writes the README header for GitHub's dark theme, docs/logo/readme-header-dark.png, from the README header,
+// docs/logo/readme-header.png (build issue 206, ruling 10): the same pixels with the wordmark in white, by
+// tools/lib/header.js and tools/lib/icon.js, with no package. Run it after the README header changes, and commit the
+// dark header with it. test/docs/logo-files.test.js fails when the committed dark header is not what this writes from
+// the committed header.
+//
+// Usage: node tools/build-header-dark
+//
+// Exit 0 when the dark header is written, 1 when the README header is not a PNG this reads, 2 on a usage error.
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { IconError, readPng, writePng } = require('./lib/icon');
+const { HEADER, HEADER_DARK, darkHeader } = require('./lib/header');
+
+const REPO = path.join(__dirname, '..');
+
+const args = process.argv.slice(2);
+if (args.length) {
+  console.error(`build-header-dark: takes no arguments, and was given ${args.join(' ')}`);
+  console.error('usage: node tools/build-header-dark');
+  process.exit(2);
+}
+
+try {
+  const bytes = writePng(darkHeader(readPng(fs.readFileSync(path.join(REPO, HEADER)))));
+  fs.writeFileSync(path.join(REPO, HEADER_DARK), bytes);
+  console.log(`wrote ${HEADER_DARK}, ${bytes.length} bytes, from ${HEADER}`);
+} catch (error) {
+  if (!(error instanceof IconError)) throw error;
+  console.error(`build-header-dark: ${error.message}`);
+  process.exit(1);
+}

@@ -1,0 +1,15 @@
+{
+  "name": "damaged",
+  "holds": "Spec section 5.2: a PDF truncated part way through. Its input is a 3-page PDF whose page tree and catalogue come after the page contents, so the cut leaves no catalogue.",
+  "keepFraction": 0.5,
+  "documents": [
+    {
+      "file": "damaged.pdf",
+      "description": "Truncated synthetic letter",
+      "date": "2026-07-07",
+      "originalCopy": "Copy",
+      "pages": 3,
+      "kind": "letter"
+    }
+  ]
+}

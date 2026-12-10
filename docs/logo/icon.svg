@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 0 32 32" role="img" aria-labelledby="t">
+  <title id="t">Court Bundler, the app's icon: the logo, a bundle of round sheets, two of them drawn as the letters C and B</title>
+  <!-- The app's icon above 24 px (build issue 206, ruling 3): the mark of the
+       logo the maintainer picked, whose drawing was part of the build's
+       prototypes, which are not in this repository, path for
+       path, in a box whose origin is 1 unit left of the mark's. The mark's ink
+       runs from 2 to 27 across, so in this box it runs from 3 to 28, which
+       leaves 3 units of the box on its left and 4 on its right. A move of a
+       whole unit keeps each edge of the mark on a whole pixel at 32 px and
+       its multiples, where a move of 1.5 units, which would centre it
+       exactly, would blur the 32 px frame. Its ink runs from 1 to 30 down,
+       which leaves 1 unit above and 2 below, and the box does not move down,
+       for the same reason. The frames of 16, 20 and 24 px are drawn from
+       mark-16.svg, mark-20.svg and mark-24.svg, on whole pixels. -->
+  <g id="mark">
+    <path d="M5 1h12a3 3 0 0 1 3 3v20a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V4a3 3 0 0 1 3-3z" fill="#ffffff" stroke="#ffffff" stroke-width="2"/>
+    <path d="M5 2h12a2 2 0 0 1 2 2v20a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="none" stroke="#0b0b0c" stroke-width="2"/>
+    <path d="M8 4h12a3 3 0 0 1 3 3v20a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z" fill="#ffffff" stroke="#ffffff" stroke-width="2"/>
+    <path d="M22 9V7a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v20a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" fill="none" stroke="#0b0b0c" stroke-width="2"/>
+    <path d="M16 10h6a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h2a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H16a2 2 0 0 1-2-2V12a2 2 0 0 1 2-2z" fill="#ffffff" stroke="#ffffff" stroke-width="4"/>
+    <path d="M16 10h6a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h2a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H16a2 2 0 0 1-2-2V12a2 2 0 0 1 2-2z" fill="#ffffff" stroke="#0b0b0c" stroke-width="2"/>
+    <path d="M15 17h7" fill="none" stroke="#0b0b0c" stroke-width="2"/>
+  </g>
+</svg>

@@ -1,0 +1,16 @@
+{
+  "name": "encrypted",
+  "holds": "Spec section 5.2: a password-protected PDF (standard security handler, RC4 128-bit).",
+  "userPassword": "synthetic-user",
+  "ownerPassword": "synthetic-owner",
+  "documents": [
+    {
+      "file": "encrypted.pdf",
+      "description": "Password-protected synthetic letter",
+      "date": "2026-07-06",
+      "originalCopy": "Copy",
+      "pages": 2,
+      "kind": "letter"
+    }
+  ]
+}

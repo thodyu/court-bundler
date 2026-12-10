@@ -1,0 +1,420 @@
+/* The Bundle, Exhibit set, Data panel and Licences screens (build issue 203, spec 12.2) in
+   layout E2, in the tokens of tokens.css and on the shell of style.css, whose
+   split view, states and status marks they use (.panes, .list, .detail,
+   .list-h, .kv, .state and .st). Each screen fills the work area, and its list
+   and its detail each scroll on their own, as every screen's do (style.css).
+   Every selector here lies inside one of the four screens
+   (test/app/screen-scope.test.js), every colour, size of type and family is a
+   token, and the signal colour is used only by a rule whose every selector
+   names fail (test/app/tokens.test.js). */
+
+/* A form needs the room more than its list of saved inputs does. */
+:is(#bundle, #exhibits) .panes {
+  grid-template-columns: minmax(0, var(--list-width-narrow)) minmax(0, 1fr);
+}
+
+/* The list of files holds each file's SHA-256 whole, on one line. */
+#panel .panes {
+  grid-template-columns: minmax(0, var(--list-width-wide)) minmax(0, 1fr);
+}
+
+/* A build scrolls its detail to the buttons that build (working-screens.js),
+   whose offset is measured from the detail. */
+:is(#bundle, #exhibits) .detail {
+  position: relative;
+}
+
+/* An item's ring is drawn inside it, where the list's edge does not cut it. */
+:is(#bundle, #exhibits, #panel, #licences) .pick:focus-visible {
+  outline-offset: -2px;
+}
+
+#refresh {
+  margin-left: auto;
+}
+
+/* A list: its items are buttons, the opened one marked as the rail marks the
+   open screen. Tab enters the list once, and the arrow keys move within it
+   (working-screens.js). */
+:is(#bundle, #exhibits, #panel, #licences) .list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:is(#bundle, #exhibits, #panel, #licences) .pick {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 var(--space-3);
+  width: 100%;
+  height: auto;
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  font-weight: var(--weight-regular);
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+:is(#bundle, #exhibits, #panel, #licences) .pick:hover,
+:is(#bundle, #exhibits, #panel, #licences) .pick[aria-current="true"] {
+  background: var(--surface-hover);
+}
+
+:is(#bundle, #exhibits, #panel, #licences) .pick[aria-current="true"] {
+  box-shadow: inset 2px 0 0 var(--ink);
+}
+
+:is(#bundle, #exhibits, #panel, #licences) .pick .t {
+  font-weight: var(--weight-medium);
+}
+
+:is(#bundle, #exhibits, #panel, #licences) .pick .r {
+  color: var(--ink-2);
+  text-align: right;
+  white-space: nowrap;
+}
+
+:is(#bundle, #exhibits, #panel, #licences) .pick :is(.s, .h) {
+  grid-column: 1 / -1;
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  line-height: var(--leading-snug);
+}
+
+/* Every file's size takes the same width, so a path of the same length breaks
+   at the same place on every item. */
+#files .pick .r {
+  min-width: var(--size-width);
+}
+
+/* A file's SHA-256, whole, in the smallest size so its 64 characters keep to
+   one line of the list. */
+:is(#bundle, #exhibits, #panel, #licences) .pick .h {
+  font-size: var(--text-xs);
+}
+
+/* What a list says where it has no item, and the entries it could not list. */
+:is(#bundle, #exhibits, #panel, #licences) .list .list-note {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  color: var(--ink-2);
+}
+
+/* "Fill the form", under the list it fills from, with what a press will do. */
+:is(#bundle, #exhibits) .list-run {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-4);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+/* The opened item's name, at the head of its detail. */
+:is(#bundle, #exhibits, #panel, #licences) h3.detail-name {
+  margin: 0 0 var(--space-1);
+  color: var(--ink);
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-display);
+  line-height: var(--leading-tight);
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+
+/* The line in the form, under its name, that shows before a form with changes
+   no build has used is filled or emptied (ruling 12): what is lost, then
+   "Keep the form" and "Discard the changes". It is no failure, so it is in ink
+   on the sunk ground, boxed in the stronger line. */
+:is(#bundle-unsaved, #exhibits-unsaved) {
+  max-width: var(--measure);
+  margin: var(--space-3) 0 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  background: var(--surface-sunk);
+  color: var(--ink);
+}
+
+:is(#bundle-unsaved-what, #exhibits-unsaved-what) {
+  margin: 0;
+}
+
+:is(#bundle-unsaved, #exhibits-unsaved) .unsaved-run {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+}
+
+/* A part of a form: its name, then its fields, each a term beside its control
+   on a ruled row, as the detail's terms and values are. */
+:is(#bundle, #exhibits) .part-h {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: var(--space-5) 0 var(--space-2);
+}
+
+:is(#bundle, #exhibits) .part-h h4 {
+  margin: 0;
+}
+
+:is(#bundle, #exhibits) .part-note {
+  max-width: var(--measure);
+  margin: 0 0 var(--space-2);
+  color: var(--ink-2);
+}
+
+:is(#bundle, #exhibits) .field {
+  display: grid;
+  grid-template-columns: var(--field-term) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  max-width: var(--measure-wide);
+  margin: 0;
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+:is(#bundle, #exhibits) .field :is(label, .term) {
+  margin: 0;
+  color: var(--ink-3);
+}
+
+:is(#bundle, #exhibits) .field :is(input[type="text"], input:not([type])) {
+  width: 100%;
+  max-width: var(--field-width);
+}
+
+:is(#bundle, #exhibits) .field :is(select, input[type="date"], input[type="number"]) {
+  justify-self: start;
+  width: var(--select-width);
+  max-width: 100%;
+}
+
+:is(#bundle, #exhibits) .field .pair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+#exhibits-body {
+  margin-right: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+/* The rows of a form, one per file. A window too narrow for them scrolls the
+   rows sideways, and nothing else. */
+:is(#bundle, #exhibits) .rows {
+  overflow-x: auto;
+}
+
+:is(#bundle, #exhibits) .rows table {
+  min-width: var(--rows-min-width);
+  table-layout: fixed;
+}
+
+:is(#bundle, #exhibits) .rows :is(th, td) {
+  padding: var(--space-1);
+  border-width: 0 0 1px;
+  vertical-align: middle;
+}
+
+:is(#bundle, #exhibits) .rows th {
+  background: transparent;
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+  vertical-align: bottom;
+}
+
+:is(#bundle, #exhibits) .rows td :is(input, select) {
+  width: 100%;
+  min-width: 0;
+}
+
+/* The columns take their widths from the head: the row's number, the file, a
+   field each, and Remove. The column with no width, the description or the
+   nature of the exhibit, takes the room that is left. */
+:is(#bundle, #exhibits) .rows th:first-child {
+  width: var(--space-6);
+}
+
+:is(#bundle, #exhibits) .rows td:first-child {
+  color: var(--ink-3);
+}
+
+:is(#bundle, #exhibits) .rows th:last-child {
+  width: var(--remove-width);
+}
+
+#bundle-documents-head th:nth-child(2) {
+  width: 13%;
+}
+
+#bundle-documents-head th:nth-child(4) {
+  width: var(--date-width);
+}
+
+#bundle-documents-head th:nth-child(5),
+#bundle-documents-head th:nth-child(6) {
+  width: var(--choice-width);
+}
+
+#bundle-documents-head th:nth-child(7) {
+  width: 13%;
+}
+
+#exhibits-list-head th:nth-child(2) {
+  width: 22%;
+}
+
+#exhibits-list-head th:nth-child(4) {
+  width: 24%;
+}
+
+/* The bundle's order: each document on a ruled row with its two moves, under
+   the index's heading it falls in. */
+#bundle-order h4 {
+  margin: var(--space-2) 0 0;
+}
+
+#bundle-order ol {
+  margin: 0;
+  padding: 0;
+  list-style-position: inside;
+}
+
+#bundle-order li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+#bundle-order li button {
+  height: var(--control-height-sm);
+  font-size: var(--text-sm);
+}
+
+/* The buttons that build, under the form and above what the build gave. */
+:is(#bundle, #exhibits) .run {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-5) 0 0;
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--line-2);
+}
+
+/* A state that is not a result (the shell's .state), over the whole screen on
+   the Data panel and the Licences screen. */
+:is(#panel, #licences) > .state {
+  padding: var(--space-5);
+}
+
+/* What a build gave: its facts, then its tables, each under its caption. */
+:is(#bundle-built, #exhibits-built) table {
+  font-size: var(--text-sm);
+}
+
+:is(#bundle-built, #exhibits-built) :is(th, td) {
+  border-width: 0 0 1px;
+}
+
+:is(#bundle-built, #exhibits-built) th {
+  background: transparent;
+  color: var(--ink-3);
+  font-weight: var(--weight-regular);
+  white-space: nowrap;
+}
+
+:is(#bundle-built, #exhibits-built) .result-note {
+  max-width: var(--measure);
+  color: var(--ink-2);
+}
+
+/* The one use of the signal colour on these screens is a fail: a check line
+   that fails (its status's word and mark are the shell's .st, which reads the
+   line's row), the tally of a build's checks while one of them fails, and a
+   checksum check that does not match. */
+#bundle-built dd[data-status="fail"],
+#exhibits-built dd[data-status="fail"],
+#electron dd[data-status="fail"] {
+  color: var(--signal);
+}
+
+#bundle-built dd[data-status="fail"],
+#exhibits-built dd[data-status="fail"],
+#electron dd[data-status="fail"] {
+  font-weight: var(--weight-medium);
+}
+
+#bundle-built [data-status="fail"] td,
+#exhibits-built [data-status="fail"] td {
+  background: var(--signal-wash);
+}
+
+/* The data panel: a file's time and its hash under its name, and the lines of
+   what was blocked. */
+#panel-file[hidden] + h3 {
+  margin-top: 0;
+}
+
+#panel-file .kv {
+  margin-bottom: var(--space-2);
+}
+
+/* A SHA-256 in the detail, a size smaller so it keeps to one line. */
+#panel-detail .hash {
+  font-size: var(--text-sm);
+  line-height: var(--leading);
+}
+
+#panel-detail p {
+  margin: var(--space-1) 0;
+}
+
+#panel-detail .lines {
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+/* The licences: the licence's name under the item's, then its texts. */
+#licences-licence {
+  margin: 0 0 var(--space-3);
+  color: var(--ink-2);
+}
+
+#licences-texts p {
+  max-width: var(--measure);
+}
+
+/* A licence file's name is shown as it is spelt, not as a label. */
+#licences-texts h4 {
+  color: var(--ink-2);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+#licences-texts pre {
+  max-width: var(--measure-wide);
+  margin: var(--space-1) 0 var(--space-4);
+}

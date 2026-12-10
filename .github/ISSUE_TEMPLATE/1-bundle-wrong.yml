@@ -1,0 +1,41 @@
+name: A bundle or exhibit set is wrong
+description: A bundle or an exhibit set came out wrong. Share only what is safe to share.
+title: "Bundle or exhibit set: "
+body:
+  - type: checkboxes
+    attributes:
+      label: Confidentiality
+      description: This issue is public. Do not put a client's confidence at risk.
+      options:
+        - label: I have not attached or pasted any client document, name, case number or other confidential detail.
+          required: true
+  - type: textarea
+    attributes:
+      label: What is wrong
+      description: Say what you expected and what you got. Use plain words and no client names.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: App version
+      description: The version in the App version row of the Data panel.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Screen
+      description: The screen you were on, for example Bundle or Exhibit set.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: The check report's lines
+      description: Paste the lines of the check report that show the problem. Leave out any line that holds a client detail.
+  - type: textarea
+    attributes:
+      label: Page counts and file sizes
+      description: The number of pages and the size of each file or volume, with no file names that give a client away.
+  - type: textarea
+    attributes:
+      label: A copy of the problem made with synthetic documents
+      description: Where you can, make the problem again with made-up documents and say how. Do not attach a real document.

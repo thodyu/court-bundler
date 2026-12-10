@@ -1,0 +1,49 @@
+# Broken copies of the wait build issue 219 changed in tools/lib/smoke.js (ruling 4): once the folder dialog has opened the demo matter,
+# the drive waits for the status line to say "Opened the matter <name>." and no longer for an empty line, and its problem line
+# says what it read against those words. Each row breaks the drive in one way, and the case named in the row must go red. The
+# waits after the start-up read and after Refresh stay on an empty line, and the file's other cases are older than this table
+# and have no rows.
+# Run with a broken-copy runner that reads this table. The runner is not in this repository.
+MUTANT_TREE=../..
+MUTANT_CMD=(node --test --test-name-pattern={cases} test/tools/smoke.test.js)
+
+S=tools/lib/smoke.js
+
+WAIT='the folder dialog step waits past an empty status line for the words that say the matter is open'
+RED='the folder dialog step is red for each status line that is not the words that say the matter is open and says what it read against them'
+WORDS='openedWords names the folder of the matter as the Matter screen does and openedProblems names a status line that is not those words'
+
+# The wait left on an empty line, as it was before.
+row S_WAIT_EMPTY "$WAIT" $S "s.acting !== '' && s.status === openedWords(matter)" "s.acting !== '' && s.status === ''"
+
+# The half of the wait on the top bar naming who acts dropped (review N1): the words alone are read, and the first reading that has
+# them has the plain notice and not the lock's banner.
+ACTING='a page that has the words while its top bar names no acting user is not read until the top bar names who acts'
+row S_ACTING_DROPPED "$ACTING" $S "s.acting !== '' && s.status === openedWords(matter)" 's.status === openedWords(matter)'
+
+# The problem line left out of the step, and the problem line with no words to read against.
+row S_PROBLEM_DROPPED "$RED" $S '...bannerProblems(shown, expectBanner), ...openedProblems(shown, matter)]' '...bannerProblems(shown, expectBanner)]'
+row S_PROBLEM_NO_WORDS "$RED,$WORDS" $S ' after the matter was opened, and not ${JSON.stringify(words)}' ' after the matter was opened'
+row S_PROBLEM_NO_LINE "$WORDS" $S 'return status === words ? [] :' 'return false ? [] :'
+
+# The wrong name: the matter's whole path.
+row S_NAME "$RED,$WORDS" $S 'path.win32.basename(String(matter))}.' 'String(matter)}.'
+row S_NAME_POSIX "$WORDS" $S 'path.win32.basename(String(matter))}.' 'path.basename(String(matter))}.'
+row S_NAME_NONE "$RED,$WORDS" $S 'Opened the matter ${path.win32.basename(String(matter))}.' 'Opened the matter .'
+
+# Build issue 233: the exe the driver starts is the built Court Bundler.exe, so the hash it expects the panel to show is the
+# pin's courtBundlerExeSha256. (The panel's pass words for that exe are held by the case on the words the driver expects. Its
+# name holds commas, which the runner does not take, so it has no row.)
+DRIVER='the driver holds the running exe'"'"'s hash to the pin'"'"'s hash of the built Court Bundler.exe'
+D=tools/smoke-windows
+row D_ELECTRON_HASH "$DRIVER" $D 'exeSha256: pin[PINS.built.field] };' 'exeSha256: pin[PINS.electron.field] };'
+row D_FIELD_NAMED "$DRIVER" $D 'exeSha256: pin[PINS.built.field] };' 'exeSha256: pin.electronExeSha256 };'
+
+# Build issue 237: the panel labels the running exe's row with the exe's own file name, so the first-screen check reads the row
+# named for the exe the driver started. Read by the word electron.exe, the built exe's row is not found.
+NAMED='each fault of the first screen is named by its own problem and by no other'
+FIRST='the checks take a first screen as the app'"'"'s own view makes it'
+row S_LABEL_FIXED "$NAMED,$FIRST" $S 'const exeLabel = path.win32.basename(String(expect.exe));' "const exeLabel = 'electron.exe';"
+SAMEFILE='an exe path that differs from the reference only in case or in slashes is the same file'
+row S_LABEL_CASE "$SAMEFILE" $S 'String(key).toLowerCase() === exeLabel.toLowerCase()' 'String(key) === exeLabel'
+row S_LABEL_WHOLE_PATH "$NAMED,$FIRST" $S 'const exeLabel = path.win32.basename(String(expect.exe));' 'const exeLabel = String(expect.exe);'

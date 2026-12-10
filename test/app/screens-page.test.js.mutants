@@ -1,0 +1,75 @@
+# Broken copies of the judges build issue 206 added to test/app/screens-judge.js, tested in test/app/screens-page.test.js:
+# the top bar's mark as the Windows run captures it, and the window's icon as Windows lists it. Each row breaks one
+# guard of a judge, and its case must go red. The judges' other cases are older than this table and have no rows.
+# Run with a broken-copy runner that reads this table. The runner is not in this repository.
+MUTANT_TREE=../..
+MUTANT_CMD=(node --test --test-name-pattern={cases} test/app/screens-page.test.js)
+
+J=test/app/screens-judge.js
+
+MARK='the mark judge passes the drawing of mark-bar.svg as captured and names a hue and a mark not in ink on white and a changed pixel'
+LISTED="the listed icon judge passes a frame of the app's icon and the logo drawn at a size it has no frame of and names any other icon"
+
+row M_HUE "$MARK,$LISTED" $J 'const hued = ([r, g, b]) => Math.max(r, g, b) - Math.min(r, g, b) > 6;' 'const hued = ([r, g, b]) => Math.max(r, g, b) - Math.min(r, g, b) > 255;'
+row M_ORDER "$MARK" $J 'yield [bgra[i + 2], bgra[i + 1], bgra[i]]' 'yield [bgra[i], bgra[i + 1], bgra[i + 2]]'
+row M_HUE_LINE "$MARK" $J '  if (withHue.length) out.push(' '  if (false) out.push('
+row M_INK "$MARK" $J 'if (dark <= pixels.length / 5 || light <= pixels.length / 5) out.push(' 'if (false) out.push('
+row M_SIZE "$MARK" $J 'if (capture.width === drawn.width && capture.height === drawn.height) {' 'if (false) {'
+row M_TOLERANCE "$MARK" $J 'Math.round(drawn.rgba[i * 4 + c] * a + 255 * (1 - a))) > 2);' 'Math.round(drawn.rgba[i * 4 + c] * a + 255 * (1 - a))) > 200);'
+row L_FRAME "$LISTED" $J 'const frame = frames.find(' 'const frame = undefined && frames.find('
+row L_MEAN "$LISTED" $J 'return mean < 3 ?' 'return mean < 300 ?'
+row L_ALPHA "$LISTED" $J 'const at = (rgba) => (i % 4 === 3 ? rgba[i] : (rgba[i] * rgba[i - (i % 4) + 3]) / 255);' 'const at = (rgba) => rgba[i];'
+row L_HUE "$LISTED" $J 'if (a > 127 && hued(seen)) withHue += 1;' 'if (false) withHue += 1;'
+row L_INK_COUNT "$LISTED" $J 'if (a > 200 && Math.max(r, g, b) < 64) ink += 1;' 'ink += 1;'
+row L_INK "$LISTED" $J 'if (ink <= count / 20) out.push(' 'if (false) out.push('
+
+# Build issue 234, rulings 5 and 8: the listed icon is the icon file of the theme and not the other theme's, at a size
+# with a frame and at a size with none, and the title bar's ground is read from the capture.
+THEMED="the listed icon judge tells the icon file of the theme from the other theme's at a size with a frame and at a size with none"
+BAR="the title bar judge reads the ground of the title bar in a capture of the window and says whether it is the theme's"
+row L_THEMED_MEAN "$THEMED" $J 'return mean < 3 ?' 'return mean < 300 ?'
+row L_OTHER "$THEMED" $J '  if (!(own < other)) out.push(' '  if (false) out.push('
+row L_OTHER_SWAP "$THEMED" $J '[frames, otherFrames].map((file) => meanDifference(' '[otherFrames, frames].map((file) => meanDifference('
+row L_NOT_GIVEN "$THEMED" $J '  if (!otherFrames) return [...out, ' '  if (!otherFrames) return [...out] || ['
+row L_AT_SIZE "$THEMED" $J 'return resized(largest, listed.width, listed.height);' 'return largest;'
+row L_RESIZED_ALPHA "$THEMED" $J '      rgba[p + 3] = Math.round(a * 255);
+' ''
+row B_SCALE "$BAR" $J 'const bar = ((window[1] - content[1]) * picture.height) / window[1];' 'const bar = window[1] - content[1];'
+row B_NONE "$BAR" $J '  if (!(bottom > top)) return null;' "  if (!(bottom > top)) return { colour: '', dark: false };"
+row B_ROWS "$BAR" $J 'Math.floor((bar * 3) / 5)];' 'Math.floor(bar * 3)];'
+row B_MIDDLE "$BAR" $J 'for (let x = Math.floor(picture.width * 0.4); x < Math.ceil(picture.width * 0.6); x += 1) {' 'for (let x = 0; x < picture.width; x += 1) {'
+row B_MEDIAN_LOW "$BAR" $J '[Math.floor(values.length / 2)]);' '[0]);'
+row B_MEDIAN_HIGH "$BAR" $J '[Math.floor(values.length / 2)]);' '[values.length - 1]);'
+row B_DARK "$BAR" $J '(middle[0] + middle[1] + middle[2]) / 3 < 128 };' '(middle[0] + middle[1] + middle[2]) / 3 < 0 };'
+row B_LINE_THEME "$BAR" $J "return ground.dark === (theme === 'dark') ? reading :" 'return true ? reading :'
+row B_LINE_NONE "$BAR" $J '  if (!ground) return ' '  if (ground === undefined) return '
+row B_LINE_TONE "$BAR" $J $'${ground.dark ? \'dark\' : \'light\'}' '${theme}'
+
+# The top bar's list of ids that the Windows run expects (ruling 14): the page's header, the script that reads it, and
+# the list the run's case holds.
+TOP="the top bar's ids that the Windows run expects are the ids of index.html's header in its order and begin with the mark"
+
+row T_MARK "$TOP" app/renderer/index.html '<svg id="logo-mark"' '<svg id="logo-mark-1"'
+row T_ORDER "$TOP" app/renderer/index.html '<p id="tagline">' '<p id="tagline-1">'
+row T_SELECTOR "$TOP" test/app/screens-page.js "document.querySelectorAll('header [id]')" "document.querySelectorAll('header p[id]')"
+row T_RUN "$TOP" test/app/screens-electron.test.js "['logo-mark', 'tagline', 'release-marker', 'acting', 'acting-user', 'switch-user'], name" "['tagline', 'release-marker', 'acting', 'acting-user', 'switch-user'], name"
+
+# The Windows run's wait after a choice of matter (build issue 219, ruling 4): the Matter screen's rules and this PC are read and the status
+# line says "Opened the matter <name>." (screens-main.js), where the first screen's read still waits for an empty line (SETTLED).
+# FACTS_READ is what the two waits share.
+FACTS="FACTS_READ holds once the Matter screen has its rules and this PC whatever the status line says and SETTLED holds only with an empty status line"
+STEP="the Matter screen step of the Windows run waits for the words that say the matter is open after a choice of matter and not for an empty status line"
+P=test/app/screens-page.js
+M=test/app/screens-main.js
+
+row P_SETTLED_STATUS "$FACTS" $P $'const SETTLED = `${FACTS_READ} && document.getElementById(\'status\').textContent === \'\'`;' 'const SETTLED = FACTS_READ;'
+row P_FACTS_STATUS "$FACTS" $P $'getElementById(\'matter-pc\').children.length > 0";' $'getElementById(\'matter-pc\').children.length > 0 && document.getElementById(\'status\').textContent === \'\'";'
+row P_FACTS_PC "$FACTS" $P $'document.getElementById(\'matter-pc\').children.length > 0";' 'true";'
+row M_WAIT_EMPTY "$STEP" $M $'${page.FACTS_READ} && ${STATUS} === ${JSON.stringify(`Opened the matter ${path.basename(folder)}.`)}' '${page.SETTLED}'
+row M_WAIT_NAME "$STEP" $M 'Opened the matter ${path.basename(folder)}.' 'Opened the matter ${folder}.'
+row M_FIRST_WORDS "$STEP" $M "settled: await k.until(page.SETTLED, 'true', 30000)," "settled: await k.until(page.FACTS_READ, 'true', 30000),"
+
+# The failure of the Windows run's judge, when the words never come, names the status line it read (review N3), as the empty line too.
+NAMED="when the words that say the matter is open never come the Windows run's failure names the status line it read"
+row E_STATUS_UNNAMED "$NAMED" test/app/screens-electron.test.js ', and the status line read ${JSON.stringify(got.status)}`' '`'
+row E_STATUS_NOT_READ "$NAMED" test/app/screens-electron.test.js 'and the status line read ${JSON.stringify(got.status)}' 'and the status line read ${JSON.stringify(got.settled)}'

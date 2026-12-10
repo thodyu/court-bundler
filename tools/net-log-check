@@ -1,0 +1,50 @@
+#!/usr/bin/env node
+'use strict';
+
+// Checks the net log of T5.1 (spec section 2.5): the file the app wrote when it
+// was started with --log-net-log=<file>. tools/net-watch.ps1 runs this once the
+// app has closed. It prints what the log holds and each problem.
+//
+// Usage: node tools/net-log-check <net log file>
+//
+// The data panel shows the block log's count apart: a request the session's
+// filter cancels never reaches the net log (ruled on build issue 22, F-B).
+// Exit 0 when the log passes, 1 when it fails or cannot be read, 2 on a usage
+// error.
+
+const fs = require('node:fs');
+const { parseNetLog, checkNetLog } = require('./lib/net-log');
+
+function usage(message) {
+  console.error(`net-log-check: ${message}`);
+  console.error('usage: net-log-check <net log file>');
+  process.exit(2);
+}
+
+const args = process.argv.slice(2);
+let file = null;
+for (const a of args) {
+  if (a.startsWith('--')) usage(`unknown option ${a}`);
+  else if (file === null) file = a;
+  else usage('name one net log file');
+}
+if (file === null) usage('name the net log file');
+
+try {
+  const { log, truncated } = parseNetLog(fs.readFileSync(file, 'utf8'));
+  const r = checkNetLog(log);
+  // Chromium writes a whole log on a clean exit, so a cut means the app was
+  // killed or crashed, and the lost tail is what T5.1 looks for (review of build issue 22, F4).
+  if (truncated) r.problems.push('The net log was cut off, so events after the last whole one were not read.');
+  console.log(`net log: ${r.problems.length ? 'fail' : 'pass'}`);
+  console.log(`events: ${r.events}${truncated ? ' (the log was cut off, read up to its last whole event)' : ''}`);
+  console.log(`host resolution events: ${r.hostResolutions.length}`);
+  console.log(`connects to a remote host: ${r.remoteConnects.length}`);
+  console.log(`PAC script fetches: ${r.pacFetches.length}`);
+  console.log(`URL requests: ${r.urlRequests.length}`);
+  for (const p of r.problems) console.log(`problem: ${p}`);
+  process.exit(r.problems.length ? 1 : 0);
+} catch (error) {
+  console.error(`net-log-check: ${error.message}`);
+  process.exit(1);
+}

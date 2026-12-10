@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" role="img" aria-labelledby="t">
+  <title id="t">Court Bundler, the logo: a bundle of round sheets, two of them drawn as the letters C and B, drawn for 20 px</title>
+  <!-- The app's icon at 20 px (build issue 234, ruling 9), the size Windows
+       shows for a small icon at 125% scaling: the mark of the logo the
+       maintainer picked, L5 with no index tab, on whole pixels of a grid of
+       20, with no pixel part covered. The final mark's strokes are 1.25 px
+       wide at this size. This drawing gives the C and the B strokes 2 px
+       wide, as the drawings for 16 and 24 px do, and the sheet at the back
+       its top and left edges 1 px wide. The C is 11 by 16 px. The B is 9 by
+       10 px over the C's open side, its lower bowl 1 px wider than its upper
+       one, with two counters of 2 rows. A white gap of 1 px parts each sheet
+       from the one behind it, and white lies on all four sides of every
+       pixel of ink, so that each line holds on a dark ground. Each corner is
+       rounded by leaving out its corner pixel. -->
+  <g id="mark">
+    <path d="M3 0h10v1h1v16H2v-1H1V2h1V1h1z" fill="#ffffff"/>
+    <path d="M3 1h10v1H3v14H2V2h1z" fill="#0b0b0c"/>
+    <path d="M4 2h11v1h1v16h-1v1H4v-1H3V3h1z" fill="#ffffff"/>
+    <path d="M5 3h9v1h1v1H6v12h9v1h-1v1H5v-1H4V4h1z" fill="#0b0b0c"/>
+    <path d="M9 5h7v1h1v1h1v4h1v4h-1v1h-1v1H9v-1H8V6h1z" fill="#ffffff"/>
+    <path d="M10 6h6v1h1v4h1v4h-1v1H10v-1H9V7h1z" fill="#0b0b0c"/>
+    <path d="M11 8h4v2h-4zM11 12h5v2h-5z" fill="#ffffff"/>
+  </g>
+</svg>

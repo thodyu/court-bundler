@@ -1,0 +1,50 @@
+#!/usr/bin/env node
+'use strict';
+
+// Builds the portable zip of build issue 116, Court Bundler <version> Windows.zip, for a person with no
+// developer tools: Electron with electron.exe renamed Court Bundler.exe and the app's icon written
+// into it (build issue 233), the app in resources/app, and the demo root as Court Bundler demo
+// (tools/lib/portable.js). It checks the Electron zip against SHASUMS256.txt and
+// tools/electron-pin.json as tools/check-electron does, then electron.exe against the pin's hash of
+// the file as Electron published it, and last the Court Bundler.exe it made against the pin's hash
+// of the built exe. Nothing is downloaded, and no system zip tool is called.
+//
+// Usage: node tools/build-portable <electron folder> <demo root> <output folder>
+//
+// <electron folder>  holds the hand-saved electron-v<version>-win32-x64.zip and SHASUMS256.txt.
+// <demo root>        a demo root made by tools/demo-reset, holding court-bundler-demo-matter.txt.
+// <output folder>    must not exist yet. It ends holding the zip and SHA256SUMS.txt.
+// Exit 0 on a build, 1 on a refusal (the output folder the build made is removed, with the folders
+// it made above it), 2 on a usage error. A refusal is one line starting build-portable:. Any other
+// error is shown as Node shows it, with its stack, and exit 1. A build that passes names on stderr,
+// in a line starting note:, each ES module the require check did not read.
+
+const { buildPortable, BuildError } = require('./lib/portable');
+const { ElectronCheckError } = require('./lib/electron');
+const { ZipError } = require('./lib/zip');
+
+function usage(message) {
+  console.error(`build-portable: ${message}`);
+  console.error('usage: node tools/build-portable <electron folder> <demo root> <output folder>');
+  process.exit(2);
+}
+
+const args = process.argv.slice(2);
+const option = args.find((a) => a.startsWith('--'));
+if (option) usage(`unknown option ${option}`);
+if (args.length !== 3) usage(`needs 3 folders, and was given ${args.length}`);
+
+try {
+  const [electronFolder, demoRoot, output] = args;
+  const built = buildPortable({ electronFolder, demoRoot, output });
+  console.log(`wrote ${built.zipPath}`);
+  console.log(`sha256 ${built.zipSha256}, ${built.bytes} bytes, ${built.entries} entries`);
+  console.log(`electron.exe sha256 ${built.electronExeSha256}, as Electron published it, which matches tools/electron-pin.json`);
+  console.log(`Court Bundler.exe sha256 ${built.exeSha256}, with the icon written into it, which matches tools/electron-pin.json`);
+  // A note, not a refusal, so it does not take the refusal's prefix.
+  for (const file of built.unread) console.error(`note: the require check did not read ${file}, an ES module, so its imports were not followed`);
+} catch (error) {
+  if (!(error instanceof BuildError || error instanceof ElectronCheckError || error instanceof ZipError)) throw error;
+  console.error(`build-portable: ${error.message}`);
+  process.exit(1);
+}

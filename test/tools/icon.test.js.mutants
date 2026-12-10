@@ -1,0 +1,146 @@
+# Broken copies of the checks in test/tools/icon.test.js (build issue 206, rulings 3 and 9, and build issue 234, rulings 8
+# and 9). Each row breaks one guard of tools/lib/icon.js or tools/build-icon (the two icon files' frames and their sources,
+# the writers and the readers of an icon file, a bitmap frame and a PNG), or one fact of a source in docs/logo/ that a
+# committed icon file is held to, and the test named in the row must go red.
+# Run with a broken-copy runner that reads this table. The runner is not in this repository.
+MUTANT_TREE=../..
+MUTANT_CMD=(node --test --test-name-pattern={cases} test/tools/icon.test.js)
+
+I=tools/lib/icon.js
+D=docs/logo
+
+# The ink colour the rows write, put together from a hash sign and its digits, so that no line of this table
+# holds a hash sign followed by digits.
+HASH='#'
+INK="${HASH}0b0b0c"
+
+SIZES='the two icon files are the light and the dark file of app/main and each holds its seven frames from 16 to 256 px in order'
+SOURCE='each frame of each icon file is what its SVG in docs/logo draws at its size and the frames of 16 and 20 and 24 px are drawn from the drawings for those sizes'
+WHOLE='the frames of 16 and 20 and 24 px of each icon file are on whole pixels with each pixel ink or white or clear and none part covered'
+ENTRY='each frame an icon file lists has 1 plane and 32 bits a pixel and the reader refuses any other'
+INKED='every frame of each icon file is in ink and white with no pixel of the signal colour or any other hue'
+DARK='the dark icon file holds every frame of the light one with white and ink exchanged'
+FORMATS='in each icon file the frames under 256 px are 32-bit bitmaps and the frame of 256 px is a PNG as Windows reads them'
+BUILD='buildIcon draws the frames it is given from the SVGs of the repository it is given'
+WRITE='writeIcons writes both icon files into the repository it is given and names each with its sizes'
+CLI='tools/build-icon takes no arguments'
+ROUND='an icon file written here is read back frame for frame with a bitmap the right way up and a PNG'
+ICO='the icon file reader refuses what is not an icon file of whole frames'
+PNG_READ='the PNG reader reads each of the five filters and colour with and without alpha'
+PNG_BAD='the PNG reader refuses a PNG it does not read and bytes that are not a whole PNG'
+
+# The frames and their sources (ruling 3).
+row F_SIZE "$SIZES" $I "  { size: 64, source: 'docs/logo/icon.svg' },
+" ''
+row F_SOURCE_16 "$SOURCE" $I "  { size: 16, source: 'docs/logo/mark-16.svg' }," "  { size: 16, source: 'docs/logo/icon.svg' },"
+row F_SOURCE_24 "$SOURCE" $I "  { size: 24, source: 'docs/logo/mark-24.svg' }," "  { size: 24, source: 'docs/logo/icon.svg' },"
+row F_ROOT "$BUILD" $I 'frames.map(({ size, source }) => rasterize(fs.readFileSync(path.join(root, source)' 'frames.map(({ size, source }) => rasterize(fs.readFileSync(path.join(REPO, source)'
+# Build issue 234, ruling 9: the frame of 20 px, in both files, from the drawing for 20 px.
+row F_20 "$SIZES" $I "  { size: 20, source: 'docs/logo/mark-20.svg' },
+" ''
+row F_SOURCE_20 "$SOURCE" $I "  { size: 20, source: 'docs/logo/mark-20.svg' }," "  { size: 20, source: 'docs/logo/icon.svg' },"
+# Build issue 234, ruling 8: the dark file, its frames from the drawings named with -dark, and the two files as a pair.
+row F_DARK_SOURCE "$SOURCE,$DARK" $I "source: source.replace(/\.svg$/, '-dark.svg') }));" 'source }));'
+row F_DARK_FRAMES "$SIZES" $I '  { file: ICON_DARK, frames: FRAMES_DARK },' '  { file: ICON_DARK, frames: FRAMES },'
+row F_DARK_NONE "$SIZES,$WRITE" $I '  { file: ICON_DARK, frames: FRAMES_DARK },
+' ''
+row F_DARK_FILE "$SIZES" app/main/icon.js "path.join(__dirname, 'court-bundler-dark.ico')" "path.join(__dirname, 'court-bundler-night.ico')"
+row F_DRAWN "$BUILD,$DARK" $I 'const drawFrames = (root = REPO, frames = FRAMES) => frames.map(' 'const drawFrames = (root = REPO, frames = FRAMES) => FRAMES.map('
+row F_BUILT "$BUILD,$SIZES" $I 'writeIco(drawFrames(root, frames));' 'writeIco(drawFrames(root));'
+# writeIcons, which tools/build-icon calls: both files, into the repository it is given, drawn before either is written.
+row F_WRITE_ROOT "$WRITE" $I '    fs.writeFileSync(path.join(root, file), bytes);' '    fs.writeFileSync(path.join(REPO, file), bytes);'
+row F_WRITE_DRAWS "$WRITE" $I 'bytes: buildIcon(root, frames) }));' 'bytes: buildIcon(REPO, frames) }));'
+row F_WRITE_FIRST "$WRITE" $I '  const made = ICONS.map(({ file, frames }) => ({ file, frames, bytes: buildIcon(root, frames) }));
+  return made.map(({ file, frames, bytes }) => {' '  return ICONS.map(({ file, frames }) => {
+    const bytes = buildIcon(root, frames);'
+row F_WRITE_LINE "$WRITE" $I "frames of \${frames.map((f) => f.size).join(', ')} px\`;" "frames\`;"
+
+# The sources in docs/logo/, which the committed icon must still match. A source that changes without tools/build-icon
+# being run again leaves the icon behind it.
+row S_ICON "$SOURCE" $D/icon.svg '<path d="M15 17h7" fill="none"' '<path d="M15 16h7" fill="none"'
+row S_ICON_BOX "$SOURCE" $D/icon.svg ' viewBox="-1 0 32 32"' ' viewBox="0 0 32 32"'
+row S_16 "$SOURCE,$WHOLE" $D/mark-16.svg '<path d="M9 6h2v2H9zM9 9h3v2H9z" fill="#ffffff"/>' '<path d="M9 6h2v2H9zM9 9h3v2H9z" fill="#c2410c"/>'
+row S_16_PART "$WHOLE" $D/mark-16.svg '<path d="M0 1h1v12H0z" fill="#ffffff"/>' '<path d="M0 1h1v12H0z" fill="#ffffff"/><path d="M0 0h.5v1H0z" fill="#ffffff"/>'
+# Ruling 11 (c): the drawing for 24 px, which the frame of 24 px must still match and which must stay on whole pixels.
+row S_24 "$SOURCE" $D/mark-24.svg '<path d="M12 9h6v3h-6zM12 14h7v3h-7z" fill="#ffffff"/>' '<path d="M12 9h5v3h-5zM12 14h7v3h-7z" fill="#ffffff"/>'
+row S_24_PART "$WHOLE" $D/mark-24.svg '<path d="M12 9h6v3h-6zM12 14h7v3h-7z" fill="#ffffff"/>' '<path d="M12 9h6v3h-6zM12 14h7v3h-7z" fill="#ffffff"/><path d="M0 0h.5v1H0z" fill="#ffffff"/>'
+# Build issue 234, ruling 9: the drawing for 20 px, which the frame of 20 px must still match and which must stay on whole pixels.
+row S_20 "$SOURCE" $D/mark-20.svg '<path d="M11 8h4v2h-4zM11 12h5v2h-5z" fill="#ffffff"/>' '<path d="M11 8h3v2h-3zM11 12h5v2h-5z" fill="#ffffff"/>'
+row S_20_PART "$WHOLE" $D/mark-20.svg '<path d="M11 8h4v2h-4zM11 12h5v2h-5z" fill="#ffffff"/>' '<path d="M11 8h4v2h-4zM11 12h5v2h-5z" fill="#ffffff"/><path d="M0 0h.5v1H0z" fill="#ffffff"/>'
+# Build issue 234, ruling 8: the drawings of the dark file. One that changes leaves its committed frame behind it, and is
+# no longer its light drawing with the two colours exchanged. A light drawing that changes alone leaves its dark one.
+row S_ICON_DARK "$SOURCE,$DARK" $D/icon-dark.svg '<path d="M15 17h7" fill="none"' '<path d="M15 16h7" fill="none"'
+row S_16_DARK "$SOURCE,$DARK" $D/mark-16-dark.svg '<path d="M9 6h2v2H9zM9 9h3v2H9z" fill="'"$INK"'"/>' '<path d="M9 6h2v2H9zM9 9h3v2H9z" fill="#ffffff"/>'
+row S_20_DARK "$SOURCE,$DARK" $D/mark-20-dark.svg '<path d="M11 8h4v2h-4zM11 12h5v2h-5z" fill="'"$INK"'"/>' '<path d="M11 8h3v2h-3zM11 12h5v2h-5z" fill="'"$INK"'"/>'
+row S_24_DARK "$SOURCE,$DARK" $D/mark-24-dark.svg '<path d="M12 9h6v3h-6zM12 14h7v3h-7z" fill="'"$INK"'"/>' '<path d="M12 9h5v3h-5zM12 14h7v3h-7z" fill="'"$INK"'"/>'
+row S_20_DARK_PART "$WHOLE" $D/mark-20-dark.svg '<path d="M11 8h4v2h-4zM11 12h5v2h-5z" fill="'"$INK"'"/>' '<path d="M11 8h4v2h-4zM11 12h5v2h-5z" fill="'"$INK"'"/><path d="M0 0h.5v1H0z" fill="#ffffff"/>'
+row S_DARK_HUE "$INKED,$SOURCE" $D/mark-16-dark.svg '<path d="M9 6h2v2H9zM9 9h3v2H9z" fill="'"$INK"'"/>' '<path d="M9 6h2v2H9zM9 9h3v2H9z" fill="#c2410c"/>'
+row S_LIGHT_ALONE "$DARK" $D/mark-24.svg '<path d="M12 9h6v3h-6zM12 14h7v3h-7z" fill="#ffffff"/>' '<path d="M12 9h5v3h-5zM12 14h7v3h-7z" fill="#ffffff"/>'
+
+# The bitmap and PNG frames as Windows reads them.
+row W_PNG_FROM "$FORMATS" $I 'const PNG_FROM = 256;' 'const PNG_FROM = 64;'
+row W_BGRA "$ROUND" $I '      pixels[to] = rgba[from + 2];' '      pixels[to] = rgba[from];'
+row W_ROWS "$ROUND" $I '    const row = height - 1 - y;
+    for (let x = 0; x < width; x += 1) {
+      const from = (y * width + x) * 4;' '    const row = y;
+    for (let x = 0; x < width; x += 1) {
+      const from = (y * width + x) * 4;'
+row W_MASK "$ROUND" $I 'if (rgba[from + 3] === 0) mask[row * maskRow + (x >> 3)] |= 0x80 >> (x & 7);' ''
+row W_SIZE_256 "$SIZES" $I 'head[at] = frame.width % 256;' 'head[at] = Math.min(frame.width, 255);'
+
+# The icon file reader.
+row I_HEAD "$ICO" $I "if (bytes.length < 6 || bytes.readUInt16LE(0) !== 0 || bytes.readUInt16LE(2) !== 1) refuse(" 'if (bytes.length < 6) refuse('
+row I_COUNT "$ICO" $I "if (count === 0) refuse('an icon file that lists no frame');" ''
+row I_SHORT "$ICO" $I 'if (bytes.length < 6 + 16 * count) refuse(' 'if (false) refuse('
+row I_OUTSIDE "$ICO" $I 'if (length === 0 || offset + length > bytes.length) refuse(' 'if (false) refuse('
+row I_OVERLAP "$ICO" $I 'if (taken.some(([from, to]) => offset < to && from < offset + length)) refuse(' 'if (false) refuse('
+row I_LISTED "$ICO" $I 'if (pixels.width !== width || pixels.height !== height) refuse(' 'if (false) refuse('
+row I_ZERO "$SIZES" $I 'const width = bytes[at] || 256;' 'const width = bytes[at];'
+# Ruling 11 (d): the planes and the bit count of each entry of the list, as the writer writes them and the reader reads them.
+row I_ENTRY "$ENTRY" $I 'if (planes !== 1 || bits !== 32) refuse(' 'if (false) refuse('
+row I_PLANES "$ENTRY" $I 'if (planes !== 1 || bits !== 32) refuse(' 'if (bits !== 32) refuse('
+row I_BITS "$ENTRY" $I 'if (planes !== 1 || bits !== 32) refuse(' 'if (planes !== 1) refuse('
+row I_PLANES_AT "$ENTRY" $I 'const planes = bytes.readUInt16LE(at + 4);' 'const planes = bytes.readUInt16LE(at + 6) - 31;'
+row W_PLANES "$ENTRY" $I 'head.writeUInt16LE(1, at + 4);' 'head.writeUInt16LE(0, at + 4);'
+row W_BITS "$ENTRY" $I 'head.writeUInt16LE(32, at + 6);' 'head.writeUInt16LE(0, at + 6);'
+row I_FRAME_NAME "$ICO" $I 'refuse(`frame ${i + 1} of the icon file: ${error.message}`);' 'throw error;'
+row B_SIZE "$ICO" $I 'if (bytes.length !== size) refuse(' 'if (false) refuse('
+row B_HEADER "$ICO" $I "if (fields.join(' ') !== wanted.join(' ')) refuse(" 'if (false) refuse('
+row B_MASK "$ICO" $I "if (clear !== (rgba[to + 3] === 0)) refuse(" 'if (false) refuse('
+row B_ROWS "$ROUND" $I '  for (let row = 0; row < height; row += 1) {
+    const y = height - 1 - row;' '  for (let row = 0; row < height; row += 1) {
+    const y = row;'
+row W_GUARD_EMPTY "$ICO" $I "if (!frames.length) refuse('an icon file needs a frame');" ''
+row W_GUARD_SQUARE "$ICO" $I 'if (frame.width !== frame.height || frame.width < 1 || frame.width > 256) refuse(' 'if (frame.width < 1) refuse('
+
+# The PNG reader.
+row P_START "$PNG_BAD" $I "if (bytes.length < 8 || !bytes.subarray(0, 8).equals(PNG_START)) refuse(" 'if (bytes.length < 8) refuse('
+row P_CRC "$PNG_BAD" $I 'if (zlib.crc32(bytes.subarray(at + 4, at + 8 + length)) !== bytes.readUInt32BE(at + 8 + length)) refuse(' 'if (false) refuse('
+row P_CUT "$PNG_BAD" $I 'if (at + 12 > bytes.length) refuse(' 'if (at + 12 > bytes.length) break; if (false) refuse('
+row P_PAST "$PNG_BAD" $I 'if (at + 12 + length > bytes.length) refuse(' 'if (false) refuse('
+row P_AFTER "$PNG_BAD" $I 'if (at !== bytes.length) refuse(' 'if (false) refuse('
+row P_FORMAT "$PNG_BAD" $I 'if (depth !== 8 || ![2, 6].includes(colourType) || compression !== 0 || filtering !== 0 || interlace !== 0) {' 'if (false) {'
+row P_INTERLACE "$PNG_BAD" $I ' || filtering !== 0 || interlace !== 0) {' ' || filtering !== 0) {'
+row P_FIRST "$PNG_BAD" $I "if (at === 8 && type !== 'IHDR') refuse(" 'if (false) refuse('
+row P_IHDR_SIZE "$PNG_BAD" $I "if (!header || header.length !== 13) refuse(" 'if (!header) refuse('
+row P_EMPTY "$PNG_BAD" $I 'if (width === 0 || height === 0) refuse(' 'if (false) refuse('
+row P_INFLATE "$PNG_BAD" $I "refuse(\`a PNG whose data does not inflate to" "throw error; refuse(\`a PNG whose data does not inflate to"
+row P_ROWS "$PNG_BAD" $I 'if (raw.length !== height * (stride + 1)) refuse(' 'if (false) refuse('
+# The filters are undone by the engine's unfilter (engine/bundle/png-rebuild.js), which this reader shares (CODING_STANDARDS.md rule 14).
+# The rows break the shared function and the reader's use of it, and the reader's cases must go red.
+row P_FILTER "$PNG_BAD" $I "      if (!isDataError(error)) throw error;
+      refuse(" '      if (!isDataError(error)) throw error;
+      continue;
+      refuse('
+row P_ABOVE "$PNG_READ" $I '    above = line;' ''
+row P_STEP "$PNG_READ" $I 'unfilter(line, above, stride + 1, channels);' 'unfilter(line, above, stride + 1, 4);'
+row P_SUB "$PNG_READ" engine/bundle/png-rebuild.js 'for (let i = step + 1; i < length; i++) line[i] += line[i - step];' 'for (let i = step + 1; i < length; i++) line[i] += above[i];'
+row P_UP "$PNG_READ" engine/bundle/png-rebuild.js '    for (let i = 1; i < length; i++) line[i] += above[i];
+  } else if (type === 3) {' '    for (let i = 1; i < length; i++) line[i] += 0;
+  } else if (type === 3) {'
+row P_AVERAGE "$PNG_READ" engine/bundle/png-rebuild.js 'line[i] += ((i > step ? line[i - step] : 0) + above[i]) >> 1;' 'line[i] += ((i > step ? line[i - step] : 0) + above[i] + 1) >> 1;'
+row P_PAETH "$PNG_READ" engine/bundle/png-rebuild.js 'return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;' 'return pa <= pb && pa <= pc ? a : b;'
+row P_RGB "$PNG_READ" $I 'const channels = colourType === 6 ? 4 : 3;' 'const channels = 4;'
+
+# tools/build-icon.
+row C_ARGS "$CLI" tools/build-icon 'if (args.length) {' 'if (false) {'

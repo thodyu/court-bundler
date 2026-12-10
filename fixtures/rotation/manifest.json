@@ -1,0 +1,36 @@
+{
+  "name": "rotation",
+  "holds": "Spec section 5.2: a portrait page, a landscape page, a page with /Rotate 90, and a page whose CropBox is smaller than its MediaBox.",
+  "documents": [
+    {
+      "file": "rotation.pdf",
+      "description": "Synthetic pages in four orientations",
+      "date": "2026-07-03",
+      "originalCopy": "Copy",
+      "pages": 4,
+      "kind": "letter",
+      "pageSpecs": [
+        {
+          "page": 1
+        },
+        {
+          "page": 2,
+          "landscape": true
+        },
+        {
+          "page": 3,
+          "rotate": 90
+        },
+        {
+          "page": 4,
+          "cropBox": [
+            30,
+            40,
+            545,
+            800
+          ]
+        }
+      ]
+    }
+  ]
+}

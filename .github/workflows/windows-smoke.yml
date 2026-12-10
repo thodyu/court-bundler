@@ -1,0 +1,118 @@
+# Smoke-tests the portable Windows zip (build issue 116) on a fresh GitHub-hosted Windows runner, in place of
+# a run by hand on a clean Windows 11 PC (build issue 141). The job builds the zip the way the release does
+# (release.yml, build issue 200, which smoke-tests the zip it publishes in a job of its own), checks it against
+# its SHA256SUMS.txt, extracts it with Expand-Archive into a folder outside the checkout, and runs
+# the extracted Court Bundler.exe under tools/net-watch.ps1, so the run fails on
+# any network call, with no Node or npm on the PATH the app is given. tools/smoke-windows drives the
+# app through its first screen, a bundle built from the shipped demo folder and the check report on
+# that bundle, then keeps the screenshots and net-watch's summary as the run's artefacts.
+#
+# It runs on workflow_dispatch and on a tag named v*, and on nothing else, so it does not run on a push
+# of a branch or on a pull request. A run by hand has one input, break_the_copy. On, it deletes one
+# file the app needs from the extracted folder, and the job must then fail, at the step that runs
+# the app. A tag never sets it.
+#
+# The runner is Windows Server and not Windows 11 Home. It has no SmartScreen or Smart App Control
+# prompt, so the README's note on those is not tested here.
+#
+# Every action is pinned by the full commit SHA of a release published at least 14 days before it
+# was chosen, with the version in a comment. Poppler, which tools/demo-reset needs for state-agreed,
+# is a pinned release download, checked against the sha256 that GitHub lists for the file.
+
+name: windows-smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      break_the_copy:
+        description: "Delete resources/app/app/renderer/views.js from the extracted folder before the app starts, so the job must fail"
+        type: boolean
+        default: false
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  windows-smoke:
+    name: windows-smoke
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      ELECTRON_VERSION: "44.5.1"
+      POPPLER_VERSION: "25.07.0-0"
+      # sha256 of Release-25.07.0-0.zip, from the digest on the release's asset.
+      POPPLER_SHA256: "435e6265738470b7ae6498b8a298a4025bacb9349656207ef54d0f069687ce57"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+
+      - name: Install from the lockfile
+        run: npm ci --ignore-scripts --omit=optional
+
+      - name: Install Poppler for the demo's reset
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'poppler.zip'
+          Invoke-WebRequest -MaximumRetryCount 3 -RetryIntervalSec 5 -Uri "https://github.com/oschwartz10612/poppler-windows/releases/download/v$env:POPPLER_VERSION/Release-$env:POPPLER_VERSION.zip" -OutFile $zip
+          $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLowerInvariant()
+          if ($actual -ne $env:POPPLER_SHA256) { throw "Poppler's zip has SHA-256 $actual, and the workflow names $env:POPPLER_SHA256" }
+          $dir = Join-Path $env:RUNNER_TEMP 'poppler'
+          Expand-Archive -LiteralPath $zip -DestinationPath $dir
+          $bin = (Get-ChildItem -LiteralPath $dir -Recurse -Filter pdftoppm.exe | Select-Object -First 1).DirectoryName
+          if (-not $bin) { throw "Poppler's zip holds no pdftoppm.exe" }
+          Add-Content -Encoding utf8 -LiteralPath $env:GITHUB_PATH -Value $bin
+
+      - name: Fetch Electron and its checksums
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'electron'
+          New-Item -ItemType Directory -Path $dir | Out-Null
+          $base = "https://github.com/electron/electron/releases/download/v$env:ELECTRON_VERSION"
+          foreach ($name in @("electron-v$env:ELECTRON_VERSION-win32-x64.zip", 'SHASUMS256.txt')) {
+            Invoke-WebRequest -MaximumRetryCount 3 -RetryIntervalSec 5 -Uri "$base/$name" -OutFile (Join-Path $dir $name)
+          }
+
+      - name: Reset the demo
+        run: node tools/demo-reset "$env:RUNNER_TEMP\demo\matter"
+
+      - name: Build the zip as the release does
+        run: node tools/build-portable "$env:RUNNER_TEMP\electron" "$env:RUNNER_TEMP\demo" "$env:RUNNER_TEMP\dist"
+
+      - name: Check the zip against its SHA256SUMS.txt
+        run: |
+          $dist = Join-Path $env:RUNNER_TEMP 'dist'
+          $lines = @(Get-Content -LiteralPath (Join-Path $dist 'SHA256SUMS.txt'))
+          $held = $lines.Count -eq 1 -and $lines[0] -match '^([0-9a-f]{64})  (Court Bundler \d+\.\d+\.\d+ Windows\.zip)$'
+          if (-not $held) { throw "SHA256SUMS.txt does not hold one line for the zip: $($lines -join ' | ')" }
+          $expected = $Matches[1]
+          $zip = Join-Path $dist $Matches[2]
+          $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLowerInvariant()
+          if ($actual -ne $expected) { throw "$zip has SHA-256 $actual, and SHA256SUMS.txt names $expected" }
+          Add-Content -Encoding utf8 -LiteralPath $env:GITHUB_ENV -Value "ZIP=$zip"
+
+      - name: Extract the zip into a folder outside the checkout
+        run: Expand-Archive -LiteralPath $env:ZIP -DestinationPath (Join-Path $env:RUNNER_TEMP 'unzipped')
+
+      - name: Break the copy, so the job must fail
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.break_the_copy }}
+        run: Remove-Item -LiteralPath (Join-Path $env:RUNNER_TEMP 'unzipped\resources\app\app\renderer\views.js') -ErrorAction Stop
+
+      - name: Run the app under net-watch and drive it
+        run: node tools/smoke-windows --exe "$env:RUNNER_TEMP\unzipped\Court Bundler.exe" --out "$env:RUNNER_TEMP\smoke"
+
+      - name: Keep the screenshots and net-watch's summary
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-smoke
+          path: ${{ runner.temp }}\smoke
+          if-no-files-found: warn
+          retention-days: 14

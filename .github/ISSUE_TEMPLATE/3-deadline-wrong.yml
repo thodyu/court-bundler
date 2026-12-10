@@ -1,0 +1,59 @@
+name: A deadline is wrong
+description: A deadline the app proposed is wrong. Share only what is safe to share.
+title: "Deadline: "
+body:
+  - type: checkboxes
+    attributes:
+      label: Confidentiality
+      description: This issue is public. Do not put a client's confidence at risk.
+      options:
+        - label: I have not attached or pasted any client document, name, case number or other confidential detail.
+          required: true
+  - type: input
+    attributes:
+      label: Service date
+      description: The date of service you entered. Use a made-up date if the real one could identify a case.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Time
+      description: The time of service you entered, and whether it was before or after the cut-off.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Rule ID
+      description: The rule ID the deadline came from.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: What is wrong
+      description: Say what date the app proposed and what it should be. Use plain words and no client names.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: App version
+      description: The version in the App version row of the Data panel.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Screen
+      description: The screen you were on, for example Deadlines.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: The check report's lines
+      description: Paste any lines of the check report that show the problem. Leave out any line that holds a client detail.
+  - type: textarea
+    attributes:
+      label: Page counts and file sizes
+      description: Only where they matter to the deadline. Leave out file names that give a client away.
+  - type: textarea
+    attributes:
+      label: A copy of the problem made with synthetic documents
+      description: Where you can, make the problem again with made-up dates and documents and say how. Do not attach a real document.

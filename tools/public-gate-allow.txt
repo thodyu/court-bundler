@@ -1,0 +1,13 @@
+# The binary files that tools/public-gate lets through, one exact path a line, relative to the tree and with forward slashes.
+# A line that starts with # is a comment. A blank line is skipped. The gate reads this file from the tree it is run on.
+# A path goes here only when the file ships on purpose (the logo and the README screenshot).
+
+# The app's icon, which tools/build-icon writes from the logo (build issue 206), and its file for a dark title bar (build issue 234).
+app/main/court-bundler.ico
+app/main/court-bundler-dark.ico
+# The README headers for GitHub's light and dark themes and the social card, rasters of the logo (build issue 206).
+docs/logo/readme-header.png
+docs/logo/readme-header-dark.png
+docs/logo/social-card.png
+# The README's screenshot of the check report on the demo matter (build issue 207).
+docs/screenshots/check-report.png

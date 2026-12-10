@@ -1,0 +1,137 @@
+# Broken copies of the icon write of build issue 233 (tools/lib/exe-icon.js), for test/tools/exe-icon.test.js. Each row breaks
+# one guard or one step of the write, and the case named in the row must go red. The cases run on the small program
+# test/tools/pe-helper.js makes by hand, so no row needs the pinned electron.exe.
+# Run with a broken-copy runner that reads this table. The runner is not in this repository.
+MUTANT_TREE=../..
+MUTANT_CMD=(node --test --test-name-pattern={cases} test/tools/exe-icon.test.js)
+
+E=tools/lib/exe-icon.js
+
+BACK='the icon written into a program reads back as the icon file byte for byte'
+SIX='the icon write for the exe takes the six frames the exe carries from an icon file that holds more and leaves the others out'
+LACKS='the icon write for the exe refuses an icon file that lacks one of the six frames or holds two of one size'
+SQUARE='the icon write for the exe takes no frame that is not square as one of the six'
+UNITS='the icon write refuses a resource section whose length in the file is not a whole number of the units the sections are laid out in'
+OTHERS='every other resource of the program keeps its bytes when the icon is written'
+AFTER='the sections after the resource section keep their bytes and their place in memory and the headers say where they lie in the file'
+UNMARKED='a resource section not marked as initialised data leaves the total of such data in the header as it was'
+SAME='the same program and icon give the same bytes each time and the program given is left as it was'
+WHOLE='the icon write refuses bytes that are not a whole 64-bit Windows program'
+NONE='the icon write refuses a program with no resource section'
+MOVE='the icon write refuses a program where something besides the sections would have to move'
+TABLES='the icon write refuses resource tables it does not read'
+LAID='the icon write refuses a resource section that is not laid out as it writes one'
+GROUP='the icon write refuses a program whose icon is not one group and the frames it lists'
+ROOM='the icon write refuses an icon that changes the room the resource section takes in memory'
+ICO='the icon write refuses an icon file that the icon reader refuses'
+PINNED='the icon write gives the bytes it gave when the committed pin of Court Bundler.exe was written'
+
+# The headers: each check of readProgram, taken out or cut in half.
+row H_MZ "$WHOLE" $E 'if (exe.length < 0x40 || exe.readUInt16LE(0) !== 0x5a4d) not('"'"'its first 2 bytes are not MZ'"'"');' ''
+row H_SHORT "$WHOLE" $E 'if (exe.length < 0x40 || exe.readUInt16LE(0)' 'if (exe.readUInt16LE(0)'
+row H_PE "$WHOLE" $E ' || exe.readUInt32LE(pe) !== 0x4550) not(' ') not('
+row H_PE_END "$WHOLE" $E 'if (optional + 112 > exe.length || exe.readUInt32LE(pe)' 'if (exe.readUInt32LE(pe)'
+row H_64 "$WHOLE" $E 'if (exe.readUInt16LE(optional) !== 0x20b) not('"'"'its header is not the 64-bit one'"'"');' ''
+row H_FEW "$WHOLE" $E 'if (directories < 7 || optional + 112' 'if (optional + 112'
+row H_RUN "$WHOLE" $E 'optional + 112 + 8 * directories > table || table + 40' 'table + 40'
+row H_CUT "$WHOLE" $E ' || table + 40 * count > exe.length) not(' ') not('
+row H_PAST "$WHOLE" $E ' || s.raw + s.rawSize > exe.length)) not(' ')) not('
+row H_OVER "$WHOLE" $E '(s.raw < table + 40 * count || s.raw + s.rawSize > exe.length)' '(s.raw + s.rawSize > exe.length)'
+row H_NONE "$NONE" $E 'if (!section) refuse('"'"'the program has no resource section'"'"');' ''
+row H_LONG "$NONE" $E 'if (section.vsize > section.rawSize) refuse(' 'if (false) refuse('
+
+# What would have to move besides the sections: each refusal of refuseWhatWouldMove.
+row M_SIGNED "$MOVE" $E 'if (program.signature.rva !== 0 || program.signature.size !== 0) refuse(' 'if (false) refuse('
+row M_SIGNED_PLACE "$MOVE" $E 'if (program.signature.rva !== 0 || program.signature.size !== 0) refuse(' 'if (program.signature.size !== 0) refuse('
+row M_CHECKSUM "$MOVE" $E 'if (program.checksum !== 0) refuse(' 'if (false) refuse('
+row M_SYMBOLS "$MOVE" $E 'if (program.symbols !== 0 || sections.some(' 'if (sections.some('
+row M_RELOCATIONS "$MOVE" $E 's.relocations !== 0 || s.lines !== 0' 's.lines !== 0'
+row M_LINES "$MOVE" $E 's.relocations !== 0 || s.lines !== 0' 's.relocations !== 0'
+row M_AFTER "$MOVE" $E 'if (last !== exe.length) refuse(' 'if (false) refuse('
+row M_SHARED "$MOVE" $E 's.raw < end && section.raw < s.raw + s.rawSize)) refuse(' 'false)) refuse('
+row M_DEBUG "$MOVE" $E 'exe.readUInt32LE(at + 24) + exe.readUInt32LE(at + 16) > section.raw) refuse(' 'false) refuse('
+row M_DEBUG_END "$MOVE" $E 'exe.readUInt32LE(at + 24) + exe.readUInt32LE(at + 16) > section.raw) refuse(' 'exe.readUInt32LE(at + 24) > section.raw) refuse('
+row M_DEBUG_EDGE "$MOVE" $E 'exe.readUInt32LE(at + 24) + exe.readUInt32LE(at + 16) > section.raw) refuse(' 'exe.readUInt32LE(at + 24) + exe.readUInt32LE(at + 16) >= section.raw) refuse('
+row M_DEBUG_HOLDER "$MOVE" $E 'if (!holder || program.debug.size % 28 !== 0) refuse(' 'if (program.debug.size % 28 !== 0) refuse('
+row M_DEBUG_WHOLE "$MOVE" $E 'if (!holder || program.debug.size % 28 !== 0) refuse(' 'if (!holder) refuse('
+
+# The length of the resource section in the file (the reviewer's nit 3): a section that is no whole number of the file's units.
+row M_UNITS "$UNITS" $E 'if (section.rawSize % program.fileAlignment !== 0) {' 'if (false) {'
+
+# The resource tables: each refusal of readTable.
+row T_END "$TABLES" $E 'if (at + 16 > section.length || at + 16 + 8 * section.readUInt16LE(at + 14) > section.length) refuse(' 'if (false) refuse('
+row T_COUNT "$TABLES" $E 'if (at + 16 > section.length || at + 16 + 8 * section.readUInt16LE(at + 14) > section.length) refuse(' 'if (at + 16 > section.length) refuse('
+row T_NAMED "$TABLES" $E 'if (section.readUInt16LE(at + 12) !== 0) refuse(' 'if (false) refuse('
+row T_LEVELS "$TABLES" $E 'if (to >= TABLE !== level < 2) refuse(' 'if (false) refuse('
+row T_FOURTH "$TABLES" $E 'if (to >= TABLE !== level < 2) refuse(' 'if (to < TABLE && level < 2) refuse('
+row T_ENTRY "$TABLES" $E 'if (to + 16 > section.length) refuse(' 'if (false) refuse('
+row T_BEFORE "$TABLES" $E 'if (place < 0 || place + size > section.length) refuse(' 'if (place + size > section.length) refuse('
+row T_PAST "$TABLES" $E 'if (place < 0 || place + size > section.length) refuse(' 'if (place < 0) refuse('
+
+# The section read is written again before anything changes, and must come out as it was.
+row L_SAME "$LAID" $E '!writeTable(root, section.va).equals(old) || ' ''
+row L_SIZE "$LAID" $E 'program.resources.size !== section.vsize || ' ''
+row L_SPARE "$LAID" $E ' || spare.some((byte) => byte !== 0)' ''
+
+# The program's icon: each refusal of iconIn.
+row G_NONE "$GROUP" $E 'if (groups.length !== 1) refuse(' 'if (groups.length > 1) refuse('
+row G_TWO "$GROUP" $E 'if (groups.length !== 1) refuse(' 'if (groups.length === 0) refuse('
+row G_SHORT "$GROUP" $E 'if (list.length < 20 || list.readUInt16LE(0)' 'if (list.readUInt16LE(0)'
+row G_ZERO "$GROUP" $E 'list.readUInt16LE(0) !== 0 || ' ''
+row G_KIND "$GROUP" $E 'list.readUInt16LE(2) !== 1 || ' ''
+row G_LENGTH "$GROUP" $E ' || list.length !== 6 + 14 * list.readUInt16LE(4)) refuse(' ') refuse('
+row G_HELD "$GROUP" $E 'if (frame.length !== 1 || frame[0].table' 'if (frame[0].table'
+row G_LANGUAGES "$GROUP" $E 'frame[0].table.entries.length !== 1 || ' ''
+row G_TWICE "$GROUP" $E ' || frames.includes(frame[0].table.entries[0].leaf)) refuse(' ') refuse('
+row G_UNLISTED "$GROUP" $E 'if (held.length !== frames.length) refuse(' 'if (false) refuse('
+
+# The icon file and the room in memory.
+row I_READ "$ICO" $E '    readIco(ico);
+' ''
+row I_OTHER "$ICO" $E '    if (!(error instanceof IconError)) throw error;
+    refuse(`the icon to write' '    refuse(`the icon to write'
+row R_LONGER "$ROOM" $E 'if (room(next.length) !== room(section.vsize)) {' 'if (room(next.length) < room(section.vsize)) {'
+row R_SHORTER "$ROOM" $E 'if (room(next.length) !== room(section.vsize)) {' 'if (room(next.length) > room(section.vsize)) {'
+
+# The six frames the exe takes (ruling 9): every frame taken, a size left out, the file's order kept, each half of the refusal,
+# the width of 256 px, which the file lists as 0, and a frame that is not square taken by its width.
+row S_EVERY "$SIX" $E 'const writeExeIcon = (exe, ico) => withFrames(exe, exeFrames(framesOf(ico)));' 'const writeExeIcon = (exe, ico) => withFrames(exe, framesOf(ico));'
+row S_FIVE "$SIX,$LACKS" $E 'const EXE_FRAMES = [16, 24, 32, 48, 64, 256];' 'const EXE_FRAMES = [16, 24, 32, 48, 256];'
+row S_ORDER "$SIX" $E '  return EXE_FRAMES.map((size) => {' '  return frames.map((frame) => frame.size).filter((size) => EXE_FRAMES.includes(size)).map((size) => {'
+row S_LACKS "$LACKS" $E 'if (found.length !== 1) refuse(`the icon file holds' 'if (found.length > 1) refuse(`the icon file holds'
+row S_TWO "$LACKS" $E 'if (found.length !== 1) refuse(`the icon file holds' 'if (found.length === 0) refuse(`the icon file holds'
+row S_SIZE "$SIX" $E 'frames.push({ size: ico[at] === ico[at + 1] ? ico[at] || 256 : null, entry:' 'frames.push({ size: ico[at] === ico[at + 1] ? ico[at] : null, entry:'
+row S_SQUARE "$SQUARE" $E 'frames.push({ size: ico[at] === ico[at + 1] ? ico[at] || 256 : null, entry:' 'frames.push({ size: ico[at] || 256, entry:'
+
+# The write: the frames and their list, the layout of the section, and each field of the headers.
+row W_KIND "$BACK" $E '  list.writeUInt16LE(1, 2);
+' ''
+row W_COUNT "$BACK" $E '  list.writeUInt16LE(frames.length, 4);
+' ''
+row W_NUMBER "$BACK" $E '    list.writeUInt16LE(i + 1, 6 + 14 * i + 12);
+' ''
+row W_LANGUAGE "$BACK" $E 'entries: [{ id: group.id, leaf:' 'entries: [{ id: 0, leaf:'
+row W_LIST "$BACK" $E '  group.leaf.data = list;
+' ''
+row W_FRAMES "$BACK" $E '.table.entries = icons;' '.table.entries.push(...icons);'
+row W_BOUNDARY "$BACK" $E '    at = align(at, 8);
+' ''
+row W_ORDER "$OTHERS" $E 'for (const leaf of [...leaves].sort((a, b) => a.at - b.at)) {' 'for (const leaf of leaves) {'
+row W_FILL "$AFTER" $E 'const out = Buffer.alloc(align(at, 8));' 'const out = Buffer.alloc(at);'
+row W_VSIZE "$AFTER" $E '  before.writeUInt32LE(next.length, section.header + 8);
+' ''
+row W_RAWSIZE "$AFTER" $E '  before.writeUInt32LE(rawSize, section.header + 16);
+' ''
+row W_DIRECTORY "$AFTER" $E '  before.writeUInt32LE(next.length, program.optional + 116 + 8 * 2);
+' ''
+row W_TOTAL "$AFTER" $E '  if (section.flags & INITIALISED) before.writeUInt32LE(program.initialised + moved, program.optional + 8);
+' ''
+row W_UNMARKED "$UNMARKED" $E '  if (section.flags & INITIALISED) before.' '  before.'
+row W_SHIFT "$AFTER" $E '    if (s.raw > section.raw) before.writeUInt32LE(s.raw + moved, s.header + 20);
+' ''
+row W_SHIFT_ITSELF "$AFTER" $E 'if (s.raw > section.raw) before.' 'if (s.raw >= section.raw) before.'
+row W_SHIFT_ALL "$AFTER" $E 'if (s.raw > section.raw) before.' 'before.'
+row W_FILE_FILL "$AFTER" $E 'const rawSize = align(next.length, program.fileAlignment);' 'const rawSize = next.length;'
+# A change to the bytes the write gives, which leaves the pinned hash of Court Bundler.exe stale (ruling 4).
+row W_OTHER_BYTES "$PINNED" $E 'list.writeUInt16LE(i + 1, 6 + 14 * i + 12);' 'list.writeUInt16LE(i + 2, 6 + 14 * i + 12);'
+row W_GIVEN "$SAME" $E 'const before = Buffer.from(exe.subarray(0, section.raw));' 'const before = exe.subarray(0, section.raw);'

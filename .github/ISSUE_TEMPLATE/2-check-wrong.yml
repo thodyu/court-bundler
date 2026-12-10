@@ -1,0 +1,51 @@
+name: A check is wrong or missing
+description: A check in the pre-filing report is wrong, or a check you expected is missing. Share only what is safe to share.
+title: "Check: "
+body:
+  - type: checkboxes
+    attributes:
+      label: Confidentiality
+      description: This issue is public. Do not put a client's confidence at risk.
+      options:
+        - label: I have not attached or pasted any client document, name, case number or other confidential detail.
+          required: true
+  - type: input
+    attributes:
+      label: Rule ID
+      description: The rule ID the check report shows. If a check is missing, leave this blank and say so below.
+  - type: input
+    attributes:
+      label: Practice Direction paragraph
+      description: The paragraph of the Practice Directions or the Rules of Court that the check should follow.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: What is wrong
+      description: Say what the check did and what it should do. Use plain words and no client names.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: App version
+      description: The version in the App version row of the Data panel.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Screen
+      description: The screen you were on, for example Check report.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: The check report's lines
+      description: Paste the lines of the check report that show the problem. Leave out any line that holds a client detail.
+  - type: textarea
+    attributes:
+      label: Page counts and file sizes
+      description: The number of pages and the size of each file or volume, with no file names that give a client away.
+  - type: textarea
+    attributes:
+      label: A copy of the problem made with synthetic documents
+      description: Where you can, make the problem again with made-up documents and say how. Do not attach a real document.

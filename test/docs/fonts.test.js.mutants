@@ -1,0 +1,55 @@
+# Broken copies of the check in test/docs/fonts.test.js (build issue 194, ruling 2, and build issue 201, ruling 4): each row breaks one guard
+# of checkFonts or its reading of docs/fonts.md, and a test named in the row must go red.
+# Run with a broken-copy runner that reads this table. The runner is not in this repository.
+MUTANT_TREE=../..
+MUTANT_CMD=(node --test --test-name-pattern={cases} test/docs/fonts.test.js)
+
+F=test/docs/fonts.test.js
+
+NO_ROW='a font file with no row is not reported'
+HASH='a row whose hash differs from the file is not reported'
+GONE='a row that names a file that is not there is not reported'
+PARSE='a row that does not parse is let through'
+DOUBLED='a second row for one file is let through'
+SECTION='a docs/fonts.md with no Pinned files heading is let through'
+CASE='an extension in capitals is not read as a font'
+OTHER='any file is read as a font'
+DEEP='a font file in a folder below the top one is not found'
+APP='only the font files under prototypes are read, so a font the app ships is not'
+PACKAGES='a font file of an installed package is read as one of the tree'
+DOT='a font file in a dot folder is read as one of the tree'
+NOTHING='the tree check reads no font file and passes on nothing'
+REAL='every font file of this repository has a row with its hash and every row names a font file there and the font the app ships is among them'
+row NO_ROW 'a font file with no row fails in prototypes/ and in a folder below app/' $F 'if (!row) { problems.push(`${file} has no row in docs/fonts.md`); continue; }' 'if (!row) { continue; }'
+row HASH 'a row whose hash differs from the file fails' $F 'if (actual !== row.sha256) problems.push(' 'if (false) problems.push('
+row GONE 'a row that names a file that is not there fails' $F 'if (!files.includes(file)) problems.push(' 'if (false) problems.push('
+row PARSE 'a damaged row and a doubled row and a missing section fail' $F 'if (!m) { problems.push(`docs/fonts.md has a pinned row that does not parse: ${line}`); continue; }' 'if (!m) { continue; }'
+row DOUBLED 'a damaged row and a doubled row and a missing section fail' $F 'if (rows.has(m[1])) { problems.push(`docs/fonts.md has two rows for ${m[1]}`); continue; }' ''
+row SECTION 'a damaged row and a doubled row and a missing section fail' $F 'if (start < 0) return { rows: new Map(), problems: [`docs/fonts.md has no "${HEADING}" heading`] };' 'if (start < 0) return { rows: new Map(), problems: [] };'
+row CASE 'a file with a font extension in any case is a font file and another file is not' $F 'path.extname(entry.name).toLowerCase()' 'path.extname(entry.name)'
+row OTHER 'a file with a font extension in any case is a font file and another file is not' $F 'FONT_EXTENSIONS.has(path.extname(entry.name).toLowerCase())' 'true'
+row DEEP 'a font file with no row fails in prototypes/ and in a folder below app/' $F 'if (entry.isDirectory()) found.push(...fontFiles(repo, rel));
+    else if' 'if'
+row HASH_LEN 'a row with a hash or a commit of the wrong length or case fails to parse' $F '{64})`' '{64,})`'
+row HASH_CASE 'a row with a hash or a commit of the wrong length or case fails to parse' $F '([0-9a-f]{64})' '([0-9a-fA-F]{64})'
+row COMMIT_LEN 'a row with a hash or a commit of the wrong length or case fails to parse' $F '`[0-9a-f]{40}`' '`[0-9a-f]{39,41}`'
+row NO_COMMIT_WORDS 'a row with a hash or a commit of the wrong length or case fails to parse' $F 'No commit of google\/fonts found\b.*?' '.*?'
+row SECTION_END 'a table in a later section of docs/fonts.md is not a pinned row' $F '&& /^## /.test(line));
+  const rows' '&& false);
+  const rows'
+row NOTHING "$REAL" $F "const files = fontFiles(root);" "const files = [];"
+row APP 'a font file with no row fails in prototypes/ and in a folder below app/' $F 'const files = fontFiles(repo);' "const files = fontFiles(repo, 'prototypes');"
+row PACKAGES 'a font file in node_modules or in a dot folder is not read and one in any other folder is' $F "name === 'node_modules' || name.startsWith('.');" "name.startsWith('.');"
+row DOT 'a font file in node_modules or in a dot folder is not read and one in any other folder is' $F "name === 'node_modules' || name.startsWith('.');" "name === 'node_modules';"
+row ROW_END 'a row with more text after its commit cell fails to parse' $F '\s*\|$/;' '\s*\|/;'
+row EXT_OTF 'a file with an .otf or .ttc or .woff extension is a font file' $F "'.ttf', '.otf', '.ttc'" "'.ttf', '.ttc'"
+row EXT_TTC 'a file with an .otf or .ttc or .woff extension is a font file' $F "'.otf', '.ttc', '.woff', '.woff2'" "'.otf', '.woff', '.woff2'"
+row EXT_WOFF 'a file with an .otf or .ttc or .woff extension is a font file' $F "'.ttc', '.woff', '.woff2']" "'.ttc', '.woff2']"
+
+# The real docs/fonts.md (build issue 209, ruling 2): a row for a font file of the build's prototypes, which is not in this
+# repository, is the row that the clean tree must not hold, and the check of the real tree must fail on it. GONE_REAL puts
+# one back, with the hash and commit of the file the app ships, so that only its path is wrong. GONE_APP takes the app's own row out.
+row GONE_REAL "$REAL" docs/fonts.md '| `app/renderer/fonts/geist/Geist[wght].ttf` |' '| `prototypes/character/fonts/geist/Geist[wght].ttf` | `73894e0448cae90a92b6c2f8732b7bb9acb7b94c418bff559dad4a18e1de9659` | `87a44ad3d4535f7b3a5a715a08e8944f144afd06` |
+| `app/renderer/fonts/geist/Geist[wght].ttf` |'
+row GONE_APP "$REAL" docs/fonts.md '| `app/renderer/fonts/geist/Geist[wght].ttf` | `73894e0448cae90a92b6c2f8732b7bb9acb7b94c418bff559dad4a18e1de9659` | `87a44ad3d4535f7b3a5a715a08e8944f144afd06` |' ''
+row LICENCE_BESIDE "the app's Geist has its OFL.txt beside it" app/renderer/fonts/geist/OFL.txt 'SIL Open Font License, Version 1.1' 'No licence'

@@ -1,0 +1,82 @@
+# Broken copies of the announcement of build issue 219 added to app/renderer/app.js (rulings 2, 3 and 5): a choice of matter that opens one ends
+# the status line with "Opened the matter <name>.", once, and nothing else does (not the read at start, not Refresh, not a click of
+# the rail's Matter item), and a refusal or a closed dialog shows no such words. Rulings 8 and 11 (F1, N2) add the refusals of the matter's
+# fields, its users and its deadlines and lock, which stay on the status line once the reads end, and the order of the words after the
+# lock's banner. Each row breaks the page in one way, and the case named in the row must go red. The file's other cases are older than
+# this table and have no rows.
+# Run with a broken-copy runner that reads this table. The runner is not in this repository.
+MUTANT_TREE=../..
+MUTANT_CMD=(node --test --test-name-pattern={cases} test/app/app-page.test.js)
+
+A=app/renderer/app.js
+
+OPEN='a choice of matter whose read succeeds ends the status line with the words that name the matter as the Matter screen shows it and says them once'
+PATH_NAME="the words name the folder and not the folder's whole path for a Windows path with a closing slash too"
+ELSEWHERE='the status line ends empty after the read at start and after Refresh and the words are never said on either'
+RAIL="a click of the rail's Matter item leaves the status line as it was with the words of the open or without them"
+CHOICE='a refused choice of matter shows its refusal and no announcement of an opened matter'
+READ='a refused read of this PC and the matter after a choice shows its refusal and no announcement of an opened matter'
+CLOSED='a choice of matter that closes the dialog with no folder opens nothing and announces nothing'
+FIELDS="a refused read of the matter's fields after a choice stays on the status line once the reads end and announces no opened matter"
+USERS="a refused read of the matter's users after a choice stays on the status line once the reads end and announces no opened matter"
+DEADLINES="a refused read of the matter's deadlines and lock after a choice stays on the status line once the reads end and announces no opened matter"
+BOTH='with the fields and the deadlines both refused the status line ends on the later refusal and a Refresh after it ends empty'
+ORDER="the words are said after the lock's banner is drawn even when the read of the deadlines and lock is slow"
+
+# The words, as app.js writes them in chooseMatter. A row that makes another path say them uses this text.
+WORDS='`Opened the matter ${views.matterView(state).title}.`'
+CHOSEN="(r.value.matter ? $WORDS : '')"
+
+# The words shown after a Refresh too, and after the read at start.
+row W_REFRESH "$ELSEWHERE" $A $'addEventListener(\'click\', () => refresh());' "addEventListener('click', () => refresh($WORDS));"
+row W_REFRESH_EVENT "$ELSEWHERE" $A $'addEventListener(\'click\', () => refresh());' $'addEventListener(\'click\', refresh);'
+row W_START "$ELSEWHERE" $A 'refresh().then(readProfile);' "refresh($WORDS).then(readProfile);"
+
+# The words shown twice.
+row W_TWICE "$OPEN" $A '  return refresh(refused ||' "  status($WORDS);
+  return refresh(refused ||"
+
+# The words never shown.
+row W_NEVER "$OPEN,$PATH_NAME,$ELSEWHERE,$RAIL" $A "$CHOSEN" "''"
+
+# The wrong name: the folder's whole path, and no name.
+row W_NAME "$OPEN,$PATH_NAME" $A 'Opened the matter ${views.matterView(state).title}.' 'Opened the matter ${state.matter}.'
+row W_NAME_EMPTY "$OPEN,$PATH_NAME" $A 'Opened the matter ${views.matterView(state).title}.' 'Opened the matter .'
+
+# The rail's Matter item announces the open.
+row W_RAIL "$RAIL" $A $'  openScreen(\'matter\');\n  return readFacts(true);' "  openScreen('matter');
+  return refresh($WORDS);"
+
+# A refusal or a closed dialog is announced as an open.
+row W_REFUSED_CHOICE "$CHOICE" $A '  if (!r.ok) return status(refusal(r));
+  if (r.value.matter) Object.assign' "  if (!r.ok) return refresh($WORDS);
+  if (r.value.matter) Object.assign"
+row W_REFUSED_READ "$READ" $A 'if (await readFacts()) status(end);' 'await readFacts();
+  status(end);'
+row W_CLOSED "$CLOSED" $A "$CHOSEN" "$WORDS"
+
+# A closed dialog while a matter is already open is announced as an open (the matter in the state, not the one the dialog gave).
+CLOSED_OPEN='a choice of matter that closes the dialog while a matter is open announces nothing and ends the status line empty'
+row W_CLOSED_OPEN "$CLOSED_OPEN" $A '(r.value.matter ? ' '(state.matter ? '
+
+# A refused read of the matter's fields or of its users is announced as an open, or its refusal is not kept.
+row W_FIELDS_IGNORED "$FIELDS" $A 'keep(await readMatter());' 'await readMatter();'
+row W_USERS_IGNORED "$USERS" $A 'return read && deadlinesRead;' 'return deadlinesRead;'
+row W_FIELDS_TRUE "$FIELDS" $A $'      status(refusal(r));\n      return false;' $'      status(refusal(r));\n      return true;'
+row W_USERS_TRUE "$USERS" $A $'    status(refusal(users));\n    return false;' $'    status(refusal(users));\n    return true;'
+
+# A refused read of the matter's deadlines and lock (review F1) is announced as an open: its answer is dropped, or not
+# kept, or the refusal that is kept is the first and not the last (the fields' and not the deadlines').
+row W_DEADLINES_DROPPED "$DEADLINES,$BOTH" $A 'return read && deadlinesRead;' 'return read;'
+row W_DEADLINES_IGNORED "$DEADLINES,$BOTH" $A 'keep(await readDemo());' 'await readDemo();'
+row W_FIRST_REFUSAL "$BOTH" $A '    if (!read) refused =' '    if (!read && !refused) refused ='
+
+# The refusal is wiped by the refresh that ends the choice, as on origin/main (ruling 8): the end is the words or an empty line
+# and never the refusal.
+row W_WIPED "$FIELDS,$USERS,$DEADLINES,$BOTH" $A 'return refresh(refused || ' "return refresh(refused ? '' : "
+
+# The words come before the lock's banner is drawn: the read of the deadlines and lock is not waited for (review N2). Its answer is
+# dropped too, since an async function that returns a promise is waited for by its caller.
+row W_NOT_AWAITED "$ORDER" $A 'const deadlinesRead = await deadlinesScreen.open();
+  return read && deadlinesRead;' 'deadlinesScreen.open();
+  return read;'

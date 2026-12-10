@@ -1,0 +1,24 @@
+#!/usr/bin/env node
+'use strict';
+
+// Lists every package under node_modules whose package.json has a preinstall,
+// install or postinstall script. It prints nothing and exits 0 on a clean
+// install, 1 when it lists anything, 2 on a usage error.
+//
+// Usage: node tools/scan-install-scripts [node_modules folder]
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { scanInstallScripts, formatReport } = require('./lib/scan');
+
+const folder = path.resolve(process.argv[2] || 'node_modules');
+if (!fs.existsSync(folder) || !fs.statSync(folder).isDirectory()) {
+  console.error(`scan-install-scripts: no such folder: ${folder}`);
+  process.exit(2);
+}
+
+const lines = formatReport(scanInstallScripts(folder));
+if (lines.length > 0) {
+  console.log(lines.join('\n'));
+  process.exit(1);
+}

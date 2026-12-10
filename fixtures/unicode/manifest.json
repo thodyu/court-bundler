@@ -1,0 +1,24 @@
+{
+  "name": "unicode",
+  "holds": "Spec section 5.2: one document with the T1.11 description.",
+  "matter": {
+    "court": "IN THE STATE COURTS OF THE REPUBLIC OF SINGAPORE",
+    "caseNumber": "DC/OC 0000/2026 (synthetic)",
+    "title": "Alpha Synthetic Pte Ltd v Beta Synthetic Pte Ltd",
+    "claimant": "Alpha Synthetic Pte Ltd",
+    "defendant": "Beta Synthetic Pte Ltd",
+    "firm": "Example Firm (synthetic)"
+  },
+  "bundle": "agreed",
+  "scope": "Agreed as to authenticity only (synthetic)",
+  "documents": [
+    {
+      "file": "doc-01.pdf",
+      "description": "Tenancy agreement 租赁合同 / Perjanjian sewa / குத்தகை ஒப்பந்தம்",
+      "date": "2026-07-08",
+      "originalCopy": "Copy",
+      "pages": 1,
+      "kind": "letter"
+    }
+  ]
+}

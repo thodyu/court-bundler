@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" role="img" aria-labelledby="t">
+  <title id="t">Court Bundler, the logo for a dark title bar: a bundle of round sheets, two of them drawn as the letters C and B, drawn for 24 px</title>
+  <!-- The app's icon at 24 px for a dark title bar (build issue 234, ruling 8):
+       mark-24.svg with its two colours exchanged, white for ink and ink for
+       white, and no path moved. The frames of the app's second icon file,
+       app/main/court-bundler-dark.ico, are drawn from this file and its like,
+       and a window carries that file where Windows asks for dark colours. On
+       a dark title bar the white paper of mark-24.svg reads as a white
+       square, and here the white lines draw the sheets and the two letters.
+       A change to mark-24.svg is made here too, since test/tools/icon.test.js
+       holds each frame of the dark file to the light one's with its colours
+       exchanged. -->
+  <g id="mark">
+    <path d="M3 0h12v1h1v19H2v-1H1V2h1V1h1z" fill="#0b0b0c"/>
+    <path d="M3 1h12v1H4v1H3v17H2V2h1z" fill="#ffffff"/>
+    <path d="M4 2h14v1h1v19h-1v1h-1v1H6v-1H4v-2H3V3h1z" fill="#0b0b0c"/>
+    <path d="M5 3h12v1h1v2h-2v-1H6v16h10v-1h2v2h-1v1H5v-1H4V4h1z" fill="#ffffff"/>
+    <path d="M9 6h10v1h1v1h1v4h1v6h-1v1h-1v1H9z" fill="#0b0b0c"/>
+    <path d="M11 7h8v1h1v5h1v5h-1v1H11v-1h-1V8h1z" fill="#ffffff"/>
+    <path d="M12 9h6v3h-6zM12 14h7v3h-7z" fill="#0b0b0c"/>
+  </g>
+</svg>

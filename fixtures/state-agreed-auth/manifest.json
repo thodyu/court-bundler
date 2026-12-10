@@ -1,0 +1,66 @@
+{
+  "name": "state-agreed-auth",
+  "holds": "Spec section 5.2: 6 one-page documents for the agreed bundle. Documents 3 and 5 marked \"authenticity in dispute\" by \"Defendant\".",
+  "matter": {
+    "court": "IN THE STATE COURTS OF THE REPUBLIC OF SINGAPORE",
+    "caseNumber": "DC/OC 0000/2026 (synthetic)",
+    "title": "Alpha Synthetic Pte Ltd v Beta Synthetic Pte Ltd",
+    "claimant": "Alpha Synthetic Pte Ltd",
+    "defendant": "Beta Synthetic Pte Ltd",
+    "firm": "Example Firm (synthetic)"
+  },
+  "bundle": "agreed",
+  "scope": "Agreed as to authenticity only (synthetic)",
+  "documents": [
+    {
+      "file": "doc-01.pdf",
+      "description": "Letter from Alpha Synthetic Pte Ltd to Beta Synthetic Pte Ltd dated 4 May 2026",
+      "date": "2026-05-04",
+      "originalCopy": "Copy",
+      "pages": 1,
+      "kind": "letter"
+    },
+    {
+      "file": "doc-02.pdf",
+      "description": "Invoice from Alpha Synthetic Pte Ltd to Beta Synthetic Pte Ltd dated 5 May 2026",
+      "date": "2026-05-05",
+      "originalCopy": "Original",
+      "pages": 1,
+      "kind": "invoice"
+    },
+    {
+      "file": "doc-03.pdf",
+      "description": "Email from Beta Synthetic Pte Ltd to Alpha Synthetic Pte Ltd dated 6 May 2026",
+      "date": "2026-05-06",
+      "originalCopy": "Copy",
+      "pages": 1,
+      "kind": "email",
+      "authenticityDisputedBy": "Defendant"
+    },
+    {
+      "file": "doc-04.pdf",
+      "description": "Minutes of site meeting dated 7 May 2026",
+      "date": "2026-05-07",
+      "originalCopy": "Original",
+      "pages": 1,
+      "kind": "minutes"
+    },
+    {
+      "file": "doc-05.pdf",
+      "description": "Letter from Beta Synthetic Pte Ltd to Alpha Synthetic Pte Ltd dated 8 May 2026",
+      "date": "2026-05-08",
+      "originalCopy": "Copy",
+      "pages": 1,
+      "kind": "letter",
+      "authenticityDisputedBy": "Defendant"
+    },
+    {
+      "file": "doc-06.pdf",
+      "description": "Invoice from Alpha Synthetic Pte Ltd to Beta Synthetic Pte Ltd dated 9 May 2026",
+      "date": "2026-05-09",
+      "originalCopy": "Original",
+      "pages": 1,
+      "kind": "invoice"
+    }
+  ]
+}

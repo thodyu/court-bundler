@@ -1,0 +1,139 @@
+# Broken copies of the checks in test/app/screens-capture.test.js (build issue 206, ruling 11 (a)): the Windows run lists
+# the desktop's windows with a picture of none, takes the picture of the app's own window alone, and no other file of the
+# tree asks the desktop for its windows. Each row breaks one guard of test/app/screens-capture.js, or puts a call to the
+# desktop's list in another file, and the test named in the row must go red.
+# Build issue 234, ruling 5, added the rows on captureEachTheme, themeHeard and themeFile: the run sets the theme dark and
+# then light, waits for Electron to say its colours changed, captures the window on each to a file of its own, and puts
+# the theme back. Ruling 11 added the row on the test's own stand-in for Electron's theme.
+# Run with a broken-copy runner that reads this table. The runner is not in this repository.
+MUTANT_TREE=../..
+MUTANT_CMD=(node --test --test-name-pattern={cases} test/app/screens-capture.test.js)
+
+C=test/app/screens-capture.js
+
+ALONE="the run lists the windows with no picture of any and takes the picture of the app's own window alone"
+MISSING="when the desktop's list does not hold the app's window the run takes no picture and says why"
+NOT_CAPTURED='the run records not captured with its reason for a window the desktop does not list and for no other result of captureWindow'
+NO_ICON='when Windows lists the window with no icon the picture is kept and no icon file is written'
+SCAN='no file but screens-capture.js asks the desktop for its list of windows'
+EMPTY='when the picture of the window is empty the run writes no file and says why'
+HELPER="the helper's session answers a display-media request with the app's source alone and lets nothing else through"
+CLOSED='the helper window is closed when its page cannot read a frame'
+THEMES='the run sets the theme dark and then light and captures the window on each once Electron has said its colours changed and then puts the theme back'
+HELD="Electron's word is heard on each theme when the run starts in a setImmediate callback and the thread is held after each limit is set"
+AT_ONCE='the run hears Electron say its colours changed when it says so at once'
+NOT_DUE="the run does not wait for Electron's word when its colours are the theme's already"
+NOT_HEARD='the run goes on after the limit when Electron does not say its colours changed and leaves no listener'
+SAYS="each theme's capture says whether Electron's colours were dark when it was taken"
+BACK='the theme is put back when a capture fails'
+FILE="a theme's capture goes to a file of its own that names the theme and ends in .png"
+
+# What the run asks of the desktop, and which source it takes the picture of.
+row C_PICTURE "$ALONE" $C 'const NO_PICTURE = Object.freeze({ width: 0, height: 0 });' 'const NO_PICTURE = Object.freeze({ width: 1366, height: 768 });'
+row C_WIDTH "$ALONE" $C 'const NO_PICTURE = Object.freeze({ width: 0, height: 0 });' 'const NO_PICTURE = Object.freeze({ width: 1, height: 0 });'
+row C_ICONS "$ALONE" $C 'fetchWindowIcons: true });' 'fetchWindowIcons: false });'
+row C_OWN "$ALONE" $C 'const source = sources.find((s) => s.id === id);' 'const source = sources[0];'
+row C_ID "$ALONE" $C 'const id = win.getMediaSourceId();' "const id = 'window:1:0';"
+row C_NONE "$MISSING" $C "  if (!source) return { made: false, reason: NOT_LISTED, why: \`the desktop's list of \${sources.length} windows does not hold it\` };
+" ''
+# The value that tells "the desktop's list does not hold the window" from every other capture not made (ruling 14), and
+# the run's case that passes on it.
+row C_REASON "$MISSING,$NOT_CAPTURED" $C 'return { made: false, reason: NOT_LISTED,' 'return { made: false, reason: EMPTY_PICTURE,'
+row C_EMPTY_REASON "$EMPTY,$NOT_CAPTURED" $C "return { made: false, reason: EMPTY_PICTURE, why: 'its picture is empty' };" "return { made: false, reason: NOT_LISTED, why: 'its picture is empty' };"
+row C_LINE_REASON "$NOT_CAPTURED" $C 'if (c.made !== false || c.reason !== NOT_LISTED) return null;' 'if (c.made !== false) return null;'
+row C_LINE_MADE "$NOT_CAPTURED" $C 'if (c.made !== false || c.reason !== NOT_LISTED) return null;' 'if (c.reason !== NOT_LISTED) return null;'
+row C_LINE_WORDS "$NOT_CAPTURED" $C 'if (c.made !== false || c.reason !== NOT_LISTED) return null;' "if (c.made !== false || !/does not hold it/.test(c.why)) return null;"
+row C_RUN_ASKS "$NOT_CAPTURED" test/app/screens-electron.test.js '  if (notCaptured) {' '  if (false) {'
+row C_RUN_RETURNS "$NOT_CAPTURED" test/app/screens-electron.test.js '    t.diagnostic(notCaptured);
+    return;' '    t.diagnostic(notCaptured);'
+row C_RUN_REPORTS "$NOT_CAPTURED" test/app/screens-electron.test.js '    t.diagnostic(notCaptured);
+    return;' '    return;'
+row C_EMPTY_ICON "$NO_ICON" $C 'const icon = source.appIcon && !source.appIcon.isEmpty() ? source.appIcon : null;' 'const icon = source.appIcon;'
+row C_NULL_ICON "$NO_ICON" $C 'const icon = source.appIcon && !source.appIcon.isEmpty() ? source.appIcon : null;' 'const icon = !source.appIcon.isEmpty() ? source.appIcon : null;'
+
+# An empty picture, by each of its three marks, is refused with no file written.
+row C_EMPTY "$EMPTY" $C "  if (!picture.width || !picture.height || !picture.png.length) return { made: false, reason: EMPTY_PICTURE, why: 'its picture is empty' };
+" ''
+row C_EMPTY_W "$EMPTY" $C 'if (!picture.width || !picture.height || !picture.png.length)' 'if (!picture.height || !picture.png.length)'
+row C_EMPTY_H "$EMPTY" $C 'if (!picture.width || !picture.height || !picture.png.length)' 'if (!picture.width || !picture.png.length)'
+row C_EMPTY_PNG "$EMPTY" $C 'if (!picture.width || !picture.height || !picture.png.length)' 'if (!picture.width || !picture.height)'
+
+# The helper's own session, hidden window, request filter, permissions and display-media answer, and its closing.
+row G_PARTITION "$HELPER" $C "electron.session.fromPartition('screens-capture')" "electron.session.fromPartition('')"
+row G_SESSION "$HELPER" $C 'webPreferences: { session: s, backgroundThrottling: false }' 'webPreferences: { backgroundThrottling: false }'
+row G_SHOW "$HELPER" $C 'new electron.BrowserWindow({ show: false,' 'new electron.BrowserWindow({ show: true,'
+row G_URL "$HELPER" $C 'done({ cancel: details.url !== HELPER })' 'done({ cancel: !details.url.startsWith(HELPER) })'
+row G_SCHEME "$HELPER" $C 'done({ cancel: details.url !== HELPER })' "done({ cancel: !details.url.startsWith('app:') })"
+row G_REQUEST_OWN "$HELPER" $C "done(own(wc) && permission === 'media')" "done(permission === 'media')"
+row G_REQUEST_KIND "$HELPER" $C "done(own(wc) && permission === 'media')" "done(own(wc) && permission !== 'geolocation')"
+row G_CHECK_OWN "$HELPER" $C "(wc, permission) => own(wc) && permission === 'media');" "(wc, permission) => permission === 'media');"
+row G_CHECK_KIND "$HELPER" $C "(wc, permission) => own(wc) && permission === 'media');" "(wc, permission) => own(wc));"
+row G_ANSWER "$HELPER" $C 'done({ video: source })' "done({ video: source, audio: 'loopback' })"
+row G_OTHER "$HELPER" $C 'done({ video: source })' 'done({ video: { ...source } })'
+row G_CLOSE "$HELPER,$CLOSED" $C '    helper.destroy();
+' ''
+
+# A call to the desktop's list in another file of the tree, by each spelling, or a second hand-off in the run's main process.
+row S_APP "$SCAN" app/main/window.js "'use strict';" "'use strict';
+// electron.desktopCapturer.getSources({ types: ['window'] })"
+row S_KEY "$SCAN" app/main/window.js "'use strict';" "'use strict';
+// electron.desktopCapturer['getSources']"
+row S_MAIN "$SCAN" test/app/screens-main.js "const { captureWindow, captureEachTheme, grabWindow } = require('./screens-capture');" "const { captureWindow, captureEachTheme, grabWindow } = require('./screens-capture');
+const { getSources } = electron.desktopCapturer;"
+row S_MAIN_TWICE "$SCAN" test/app/screens-main.js "const { captureWindow, captureEachTheme, grabWindow } = require('./screens-capture');" "const { captureWindow, captureEachTheme, grabWindow } = require('./screens-capture');
+const desktop = electron.desktopCapturer;"
+# The run's one line: Electron's own theme, and the app's own window.
+row S_THEME "$SCAN" test/app/screens-main.js 'captureEachTheme({ nativeTheme: electron.nativeTheme, file' "captureEachTheme({ nativeTheme: { themeSource: 'system' }, file"
+row S_WIN "$SCAN" test/app/screens-main.js 'captureWindow({ desktopCapturer: electron.desktopCapturer, win, grab' 'captureWindow({ desktopCapturer: electron.desktopCapturer, win: electron.BrowserWindow.getAllWindows()[0], grab'
+
+# Build issue 234, ruling 5: each theme in its order, set and heard and left to be drawn before its capture, and the
+# theme put back.
+row H_ORDER "$THEMES" $C "const THEMES = ['dark', 'light'];" "const THEMES = ['light', 'dark'];"
+row H_ONE "$THEMES" $C "const THEMES = ['dark', 'light'];" "const THEMES = ['dark'];"
+row H_SET "$THEMES,$BACK" $C '  nativeTheme.themeSource = theme;
+' ''
+row H_DRAWN "$THEMES" $C 'themeHeard({ nativeTheme, wait }, theme);
+      await wait(DRAWN_MS);' 'themeHeard({ nativeTheme, wait }, theme);'
+row H_DRAWN_MS "$THEMES" $C 'const DRAWN_MS = 1500;' 'const DRAWN_MS = 15;'
+row H_WAS "$THEMES" $C 'const was = nativeTheme.themeSource;' "const was = 'system';"
+row H_BACK "$THEMES,$BACK" $C '    nativeTheme.themeSource = was;
+' ''
+row H_BACK_DRAWN "$THEMES,$BACK" $C 'nativeTheme.themeSource = was;
+    await wait(DRAWN_MS);' 'nativeTheme.themeSource = was;'
+row H_FINALLY "$BACK" $C '  } finally {
+    nativeTheme.themeSource = was;
+    await wait(DRAWN_MS);
+  }' '  } catch (error) {
+    throw error;
+  }
+  nativeTheme.themeSource = was;
+  await wait(DRAWN_MS);'
+row H_FILE "$THEMES" $C 'await capture(themeFile(file, theme))' 'await capture(file)'
+row H_SAID "$SAYS" $C 'darkColours: nativeTheme.shouldUseDarkColors,' "darkColours: theme === 'dark',"
+row H_WORD "$THEMES" $C 'out[theme] = { word, darkColours' 'out[theme] = { darkColours'
+# The wait for Electron's word: listened for before the theme is set, only when the colours are due to change, up to
+# the limit, with no listener left behind.
+row H_BEFORE "$AT_ONCE" $C "  nativeTheme.once('updated', hear);
+  nativeTheme.themeSource = theme;" "  nativeTheme.themeSource = theme;
+  nativeTheme.once('updated', hear);"
+row H_DEAF "$THEMES,$AT_ONCE" $C "  nativeTheme.once('updated', hear);
+" ''
+row H_DUE_ALWAYS "$NOT_DUE" $C "const due = nativeTheme.shouldUseDarkColors !== (theme === 'dark');" 'const due = true;'
+row H_DUE_NEVER "$THEMES,$AT_ONCE" $C "const due = nativeTheme.shouldUseDarkColors !== (theme === 'dark');" 'const due = false;'
+row H_DUE_SWAPPED "$NOT_DUE" $C "const due = nativeTheme.shouldUseDarkColors !== (theme === 'dark');" "const due = nativeTheme.shouldUseDarkColors === (theme === 'dark');"
+row H_LIMIT_WORD "$NOT_HEARD,$SAYS" $C '.then(() => NOT_HEARD)' '.then(() => UPDATED)'
+row H_LIMIT_MS "$THEMES" $C 'const HEARD_MS = 5000;' 'const HEARD_MS = 50;'
+row H_REMOVE "$NOT_HEARD" $C "  nativeTheme.removeListener('updated', hear);
+" ''
+# Build issue 234, ruling 11: the stand-in of this test keeps its limit with no timer. This row breaks the test file, not
+# the run: it puts back a limit kept by a timer of 30 ms, which is shorter than the case holds the thread (HELD_MS).
+row T_LIMIT_TIMER "$HELD" test/app/screens-capture.test.js 'return ms === HEARD_MS ? said.then(turn) : Promise.resolve();' 'return ms === HEARD_MS ? new Promise((resolve) => { setTimeout(resolve, 30); }) : Promise.resolve();'
+row H_NAME "$FILE" $C '-${theme}.png`;' '.png`;'
+row H_PNG "$FILE" $C $'${file.replace(/\\.png$/, \'\')}-' '${file}-'
+# The run's case holds each capture to its theme, before it asks whether a capture was made, and there is one case a theme.
+row H_RUN_HELD "$SAYS" test/app/screens-electron.test.js "  assert.equal(c.darkColours, theme === 'dark'," '  assert.equal(c.darkColours, c.darkColours,'
+row H_RUN_LATE "$SAYS" test/app/screens-electron.test.js '  const c = out.windowCaptures[theme];
+' '  const c = out.windowCaptures[theme];
+  if (notCapturedLine(c)) return;
+'
+row H_RUN_TWICE "$SAYS" test/app/screens-electron.test.js "capturedOn('light'));" "capturedOn('dark'));"

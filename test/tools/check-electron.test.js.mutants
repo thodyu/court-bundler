@@ -1,0 +1,37 @@
+# Broken copies of what build issue 233 added to the pin that tools/check-electron writes (tools/lib/electron.js), for
+# test/tools/check-electron.test.js: the pin holds the hash of the app's icon file and of electron.exe with that icon written
+# into it, and the committed pin is the one written for the committed icon (ruling 4). Each row breaks one of these, and the
+# case named in the row must go red. The cases older than build issue 233 have no rows.
+# The hash of Court Bundler.exe is of the exe with six frames of the icon file and no other (build issue 233, ruling 9).
+# Run with a broken-copy runner that reads this table. The runner is not in this repository.
+MUTANT_TREE=../..
+MUTANT_CMD=(node --test --test-name-pattern={cases} test/tools/check-electron.test.js)
+
+C=tools/lib/electron.js
+J=tools/electron-pin.json
+K=tools/check-electron
+
+HOLDS='the pin holds the hash of the icon file and of electron.exe with that icon written into it and the unpacked electron.exe is left as it came'
+ALONE='checkElectron given no icon writes a pin of the Electron zip and electron.exe alone'
+PLAIN='an electron.exe the icon cannot be written into fails with a plain message and writes nothing'
+COMMITTED='the committed pin was written for the committed icon file'
+MORE='the pin for an icon file with a 20 px frame more holds the hash of the whole file and of the exe with the six frames alone'
+WITHOUT='an icon file that lacks one of the six frames fails by the frame it lacks and writes nothing'
+
+# The two new hashes of the pin, and the line that prints the hash of Court Bundler.exe.
+row C_NOT_WRITTEN "$HOLDS" $C 'pin.courtBundlerExeSha256 = sha256(writeExeIcon(electronExe, icon));' 'pin.courtBundlerExeSha256 = sha256(electronExe);'
+row C_ICON_HASH "$HOLDS" $C 'pin.iconSha256 = sha256(icon);' 'pin.iconSha256 = sha256(electronExe);'
+row C_UNPACKED "$HOLDS" $C 'pin.courtBundlerExeSha256 = sha256(writeExeIcon(electronExe, icon));' 'pin.courtBundlerExeSha256 = sha256(writeExeIcon(electronExe, icon));
+        fs.writeFileSync(exe, writeExeIcon(electronExe, icon));'
+row C_WHOLE "$MORE,$WITHOUT" $C 'pin.courtBundlerExeSha256 = sha256(writeExeIcon(electronExe, icon));' 'pin.courtBundlerExeSha256 = sha256(require('"'"'./exe-icon'"'"').writeWholeIcon(electronExe, icon));'
+row C_FILE_HASH "$MORE" $C 'pin.iconSha256 = sha256(icon);' 'pin.iconSha256 = sha256(icon.subarray(0, 6));'
+row C_NO_ICON "$ALONE" $C '    if (icon) {
+      pin.iconSha256' '    {
+      pin.iconSha256'
+row C_PLAIN "$PLAIN" $C '        if (!(error instanceof ExeIconError)) throw error;
+        throw new ElectronCheckError(' '        throw error;
+        throw new ElectronCheckError('
+
+# The committed pin and the committed icon (ruling 4): a pin written for another icon file. The row quotes no character
+# of the hash, so it still finds its text after the pin is written again.
+row J_STALE "$COMMITTED" $J '"iconSha256": "' '"iconSha256": "0'

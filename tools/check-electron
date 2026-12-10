@@ -1,0 +1,65 @@
+#!/usr/bin/env node
+'use strict';
+
+// Checks a hand-downloaded Electron zip against its line in SHASUMS256.txt. On a
+// match it unpacks the zip into --dest and writes the pin file (spec section 2.5).
+// Electron is never installed from npm. Nothing is downloaded: the folder holds
+// electron-v<version>-win32-x64.zip and SHASUMS256.txt, saved by a person.
+//
+// The pin holds the hash of the zip, the hash of its electron.exe as Electron published it, and the
+// hash of Court Bundler.exe as tools/build-portable makes it, which is that electron.exe with the
+// app's icon, app/main/court-bundler.ico, written into it (build issue 233). It prints the three. The
+// unpacked electron.exe is left as Electron made it. Run it again, and commit the pin, after a change
+// to the icon file.
+//
+// Usage: node tools/check-electron <folder> --dest <unpack folder> [--pin file] [--version x.y.z]
+//
+// --dest     where the zip is unpacked. It must not exist or must be empty.
+// --pin      the pin file, default tools/electron-pin.json in this repository.
+// --version  default 44.5.1.
+// Exit 0 on a match, 1 on any failure (nothing is written), 2 on a usage error.
+
+const path = require('node:path');
+const { DEFAULT_VERSION, checkElectron } = require('./lib/electron');
+
+function usage(message) {
+  console.error(`check-electron: ${message}`);
+  console.error('usage: check-electron <folder> --dest <unpack folder> [--pin file] [--version x.y.z]');
+  process.exit(2);
+}
+
+const args = process.argv.slice(2);
+let folder;
+let dest;
+let pinPath = path.join(__dirname, 'electron-pin.json');
+let version = DEFAULT_VERSION;
+for (let i = 0; i < args.length; i++) {
+  if (args[i] === '--dest') dest = args[++i];
+  else if (args[i] === '--pin') pinPath = args[++i];
+  else if (args[i] === '--version') version = args[++i];
+  else if (args[i].startsWith('--')) usage(`unknown option ${args[i]}`);
+  else if (folder === undefined) folder = args[i];
+  else usage(`unexpected argument ${args[i]}`);
+}
+if (!folder) usage('a folder holding the zip and SHASUMS256.txt is required');
+if (!dest) usage('--dest is required');
+if (!pinPath) usage('--pin needs a file');
+if (!/^\d+\.\d+\.\d+$/.test(version || '')) usage('--version needs x.y.z');
+
+try {
+  const pin = checkElectron({
+    folder: path.resolve(folder),
+    version,
+    dest: path.resolve(dest),
+    pinPath: path.resolve(pinPath),
+  });
+  console.log(`ok: ${pin.zipName} matches SHASUMS256.txt (${pin.zipSha256})`);
+  console.log(`electron.exe sha256 ${pin.electronExeSha256}`);
+  console.log(`Court Bundler.exe sha256 ${pin.courtBundlerExeSha256}`);
+  console.log(`unpacked to ${path.resolve(dest)}`);
+  console.log(`wrote ${path.resolve(pinPath)}`);
+} catch (error) {
+  // Every failure is a plain one-line message and nothing is left written.
+  console.error(`check-electron: ${error.message}`);
+  process.exit(1);
+}

@@ -1,0 +1,85 @@
+#!/usr/bin/env node
+'use strict';
+
+// Runs the first-day spike of spec section 4.5 on fixture perf-600 and prints its
+// table. It records the PC first. Measured figures go in the pull request or a
+// report, never in a committed file.
+//
+// Usage: node tools/spike [--fixtures <folder>] [--keep <folder>] [--electron <electron.exe>]
+//
+// --fixtures  a folder holding perf-600/, as fixtures/generate writes it. By
+//             default the spike generates perf-600 into a new temporary folder.
+// --keep      where the spike's output PDFs go, default a new temporary folder.
+// --electron  the pinned electron.exe. The Electron steps (SP3 in the viewer, SP4,
+//             SP6, SP7, SP8, SP9 with printToPDF, SP10) run only when
+//             tools/electron-pin.json exists and this file matches its hash. A
+//             file that does not stops the spike before any step, with exit 1.
+//
+// Every step runs in a child process. A step starts only with about 2 GB of
+// memory free, and is stopped if free memory falls under 1.5 GB. Each Electron
+// process is also stopped after 120 s, and the one that runs several steps after
+// 120 s in any one of them.
+// Exit 0 when no step that ran missed its pass mark, 1 otherwise, 2 on a usage error.
+
+const os = require('node:os');
+const path = require('node:path');
+const { runSpike, closingNote } = require('./lib/spike/spike');
+const { waitingReason } = require('./lib/spike/electron');
+const { stackFonts } = require('./lib/spike/pc');
+
+function usage(message) {
+  console.error(`spike: ${message}`);
+  console.error('usage: spike [--fixtures <folder>] [--keep <folder>] [--electron <electron.exe>]');
+  process.exit(2);
+}
+
+const args = process.argv.slice(2);
+const opts = {};
+for (let i = 0; i < args.length; i++) {
+  const name = { '--fixtures': 'fixtures', '--keep': 'keep', '--electron': 'electron' }[args[i]];
+  if (!name) usage(`unknown argument ${args[i]}`);
+  opts[name] = args[++i];
+  if (!opts[name]) usage(`${args[i - 1]} needs a value`);
+}
+
+// An electron.exe that was named but cannot run stops the spike before any step,
+// so a wrong binary never runs and no figure is taken.
+if (opts.electron) {
+  const reason = waitingReason(path.resolve(opts.electron));
+  if (reason) {
+    console.error(`spike: ${reason}`);
+    process.exit(1);
+  }
+}
+
+function printPc(pc) {
+  console.log('## The PC\n');
+  console.log(`- CPU: ${pc.cpu || 'unknown'}, ${pc.cores || '?'} cores, ${pc.threads || os.cpus().length} threads`);
+  console.log(`- RAM: ${(pc.ramBytes / 1e9).toFixed(1)} GB, ${(pc.freeBytes / 1e9).toFixed(2)} GB free at the start`);
+  for (const d of pc.disks || []) console.log(`- Disk: ${d.name}, ${d.media}, ${d.bus}, ${d.gb} GB`);
+  console.log(`- Windows: ${pc.windows || process.platform} ${pc.version || ''}, build ${pc.build || os.release()}`);
+  console.log(`- Node ${pc.node}, Poppler ${pc.poppler}`);
+  const fonts = pc.fonts || [];
+  console.log(`- Fonts: ${fonts.length} installed. Index font stack: ${stackFonts(fonts).map((f) => `${f.name} ${f.installed ? 'present' : 'MISSING'}`).join(', ')}`);
+  if (pc.error) console.log(`- ${pc.error}`);
+}
+
+runSpike(opts, (event) => {
+  if (event.pc) printPc(event.pc);
+  if (event.fixtures) console.log(`\nFixtures: ${event.fixtures}\nOutputs: ${event.keep}\n`);
+})
+  .then(({ pc, rows, keep, cancelled, netBlocked, generated }) => {
+    if (cancelled.length) console.log(`The session cancelled ${cancelled.length} requests: ${cancelled.slice(0, 5).join(', ')}\n`);
+    if (netBlocked.length) console.log(`The network block stopped ${netBlocked.length} calls in the steps: ${netBlocked.slice(0, 5).join(', ')}\n`);
+    console.log('## The spike table\n');
+    console.log('| Step | What it proves | Pass mark | Result | Status |');
+    console.log('|---|---|---|---|---|');
+    for (const r of rows) console.log(`| ${r.step} | ${r.proves} | ${r.mark} | ${r.result} | ${r.status} |`);
+    console.log(`\n${closingNote({ keep, generated })}`);
+    console.log(`\n## Installed fonts\n\n${(pc.fonts || []).join('\n')}`);
+    process.exitCode = rows.some((r) => r.status === 'fail') ? 1 : 0;
+  })
+  .catch((error) => {
+    console.error(`spike: ${error.message}`);
+    process.exitCode = 1;
+  });

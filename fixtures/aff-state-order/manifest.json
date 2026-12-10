@@ -1,0 +1,178 @@
+{
+  "name": "aff-state-order",
+  "holds": "Spec section 5.2 and T2.9: body of 14 pages that first mentions TAK-2 on page 3, TAK-1 on page 5, and TAK-3 to TAK-11 on pages 6 to 14 in turn, with 11 exhibits of 2 pages each.",
+  "matter": {
+    "court": "IN THE STATE COURTS OF THE REPUBLIC OF SINGAPORE",
+    "caseNumber": "DC/OC 0000/2026 (synthetic)",
+    "title": "Alpha Synthetic Pte Ltd v Beta Synthetic Pte Ltd",
+    "claimant": "Alpha Synthetic Pte Ltd",
+    "defendant": "Beta Synthetic Pte Ltd",
+    "firm": "Example Firm (synthetic)"
+  },
+  "deponent": "Test Alpha Kappa",
+  "oath": "affirmed",
+  "date": "2026-11-02",
+  "body": {
+    "file": "body.pdf",
+    "pages": 14,
+    "kind": "affidavit",
+    "pageSpecs": [
+      {
+        "page": 3,
+        "mentions": [
+          "TAK-2"
+        ]
+      },
+      {
+        "page": 5,
+        "mentions": [
+          "TAK-1"
+        ]
+      },
+      {
+        "page": 6,
+        "mentions": [
+          "TAK-3"
+        ]
+      },
+      {
+        "page": 7,
+        "mentions": [
+          "TAK-4"
+        ]
+      },
+      {
+        "page": 8,
+        "mentions": [
+          "TAK-5"
+        ]
+      },
+      {
+        "page": 9,
+        "mentions": [
+          "TAK-6"
+        ]
+      },
+      {
+        "page": 10,
+        "mentions": [
+          "TAK-7"
+        ]
+      },
+      {
+        "page": 11,
+        "mentions": [
+          "TAK-8"
+        ]
+      },
+      {
+        "page": 12,
+        "mentions": [
+          "TAK-9"
+        ]
+      },
+      {
+        "page": 13,
+        "mentions": [
+          "TAK-10"
+        ]
+      },
+      {
+        "page": 14,
+        "mentions": [
+          "TAK-11"
+        ]
+      }
+    ]
+  },
+  "exhibits": [
+    {
+      "file": "exhibit-01.pdf",
+      "date": "2026-09-01",
+      "pages": 2,
+      "nature": "Synthetic exhibit 1",
+      "reference": "para 3",
+      "kind": "letter"
+    },
+    {
+      "file": "exhibit-02.pdf",
+      "date": "2026-09-02",
+      "pages": 2,
+      "nature": "Synthetic exhibit 2",
+      "reference": "para 4",
+      "kind": "invoice"
+    },
+    {
+      "file": "exhibit-03.pdf",
+      "date": "2026-09-03",
+      "pages": 2,
+      "nature": "Synthetic exhibit 3",
+      "reference": "para 5",
+      "kind": "email"
+    },
+    {
+      "file": "exhibit-04.pdf",
+      "date": "2026-09-04",
+      "pages": 2,
+      "nature": "Synthetic exhibit 4",
+      "reference": "para 6",
+      "kind": "letter"
+    },
+    {
+      "file": "exhibit-05.pdf",
+      "date": "2026-09-05",
+      "pages": 2,
+      "nature": "Synthetic exhibit 5",
+      "reference": "para 7",
+      "kind": "invoice"
+    },
+    {
+      "file": "exhibit-06.pdf",
+      "date": "2026-09-06",
+      "pages": 2,
+      "nature": "Synthetic exhibit 6",
+      "reference": "para 8",
+      "kind": "email"
+    },
+    {
+      "file": "exhibit-07.pdf",
+      "date": "2026-09-07",
+      "pages": 2,
+      "nature": "Synthetic exhibit 7",
+      "reference": "para 9",
+      "kind": "letter"
+    },
+    {
+      "file": "exhibit-08.pdf",
+      "date": "2026-09-08",
+      "pages": 2,
+      "nature": "Synthetic exhibit 8",
+      "reference": "para 10",
+      "kind": "invoice"
+    },
+    {
+      "file": "exhibit-09.pdf",
+      "date": "2026-09-09",
+      "pages": 2,
+      "nature": "Synthetic exhibit 9",
+      "reference": "para 11",
+      "kind": "email"
+    },
+    {
+      "file": "exhibit-10.pdf",
+      "date": "2026-09-10",
+      "pages": 2,
+      "nature": "Synthetic exhibit 10",
+      "reference": "para 12",
+      "kind": "letter"
+    },
+    {
+      "file": "exhibit-11.pdf",
+      "date": "2026-09-11",
+      "pages": 2,
+      "nature": "Synthetic exhibit 11",
+      "reference": "para 13",
+      "kind": "invoice"
+    }
+  ]
+}

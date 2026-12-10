@@ -1,0 +1,14 @@
+{
+  "name": "limits-pages",
+  "holds": "Spec section 5.2: one PDF of 10,000 blank pages, each with the synthetic marker.",
+  "documents": [
+    {
+      "file": "limits-pages.pdf",
+      "description": "Synthetic document of 10,000 pages",
+      "date": "2026-07-01",
+      "originalCopy": "Copy",
+      "pages": 10000,
+      "kind": "blank"
+    }
+  ]
+}

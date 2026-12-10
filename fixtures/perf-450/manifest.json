@@ -1,0 +1,636 @@
+{
+  "name": "perf-450",
+  "holds": "Spec section 4.5: 450 pages from 30 files of 15 pages, 30 of them image-only pages rasterised with pdftoppm, 15 at 300 DPI and 15 at 400 DPI. Landscape, rotated, cropped and photo pages are mixed in. The spec gives only the page count, so the rest is a design choice in proportion to perf-600.",
+  "documents": [
+    {
+      "file": "perf-01.pdf",
+      "description": "Synthetic document 1 dated 3 August 2026",
+      "date": "2026-08-03",
+      "originalCopy": "Copy",
+      "pages": 15,
+      "kind": "letter",
+      "pageSpecs": [
+        {
+          "page": 4,
+          "landscape": true
+        },
+        {
+          "page": 7,
+          "scanDpi": 300
+        },
+        {
+          "page": 14,
+          "scanDpi": 400
+        }
+      ]
+    },
+    {
+      "file": "perf-02.pdf",
+      "description": "Synthetic document 2 dated 4 August 2026",
+      "date": "2026-08-04",
+      "originalCopy": "Original",
+      "pages": 15,
+      "kind": "invoice",
+      "pageSpecs": [
+        {
+          "page": 4,
+          "landscape": true
+        },
+        {
+          "page": 7,
+          "scanDpi": 300
+        },
+        {
+          "page": 14,
+          "scanDpi": 400
+        }
+      ]
+    },
+    {
+      "file": "perf-03.pdf",
+      "description": "Synthetic document 3 dated 5 August 2026",
+      "date": "2026-08-05",
+      "originalCopy": "Copy",
+      "pages": 15,
+      "kind": "email",
+      "pageSpecs": [
+        {
+          "page": 2,
+          "photo": true
+        },
+        {
+          "page": 4,
+          "landscape": true
+        },
+        {
+          "page": 7,
+          "scanDpi": 300
+        },
+        {
+          "page": 14,
+          "scanDpi": 400
+        }
+      ]
+    },
+    {
+      "file": "perf-04.pdf",
+      "description": "Synthetic document 4 dated 6 August 2026",
+      "date": "2026-08-06",
+      "originalCopy": "Original",
+      "pages": 15,
+      "kind": "minutes",
+      "pageSpecs": [
+        {
+          "page": 4,
+          "landscape": true
+        },
+        {
+          "page": 7,
+          "scanDpi": 300
+        },
+        {
+          "page": 14,
+          "scanDpi": 400
+        }
+      ]
+    },
+    {
+      "file": "perf-05.pdf",
+      "description": "Synthetic document 5 dated 7 August 2026",
+      "date": "2026-08-07",
+      "originalCopy": "Copy",
+      "pages": 15,
+      "kind": "letter",
+      "pageSpecs": [
+        {
+          "page": 4,
+          "landscape": true
+        },
+        {
+          "page": 7,
+          "scanDpi": 300
+        },
+        {
+          "page": 14,
+          "scanDpi": 400
+        }
+      ]
+    },
+    {
+      "file": "perf-06.pdf",
+      "description": "Synthetic document 6 dated 8 August 2026",
+      "date": "2026-08-08",
+      "originalCopy": "Original",
+      "pages": 15,
+      "kind": "invoice",
+      "pageSpecs": [
+        {
+          "page": 2,
+          "photo": true
+        },
+        {
+          "page": 4,
+          "landscape": true
+        },
+        {
+          "page": 7,
+          "scanDpi": 300
+        },
+        {
+          "page": 14,
+          "scanDpi": 400
+        }
+      ]
+    },
+    {
+      "file": "perf-07.pdf",
+      "description": "Synthetic document 7 dated 9 August 2026",
+      "date": "2026-08-09",
+      "originalCopy": "Copy",
+      "pages": 15,
+      "kind": "email",
+      "pageSpecs": [
+        {
+          "page": 4,
+          "landscape": true
+        },
+        {
+          "page": 7,
+          "scanDpi": 300
+        },
+        {
+          "page": 14,
+          "scanDpi": 400
+        }
+      ]
+    },
+    {
+      "file": "perf-08.pdf",
+      "description": "Synthetic document 8 dated 10 August 2026",
+      "date": "2026-08-10",
+      "originalCopy": "Original",
+      "pages": 15,
+      "kind": "minutes",
+      "pageSpecs": [
+        {
+          "page": 4,
+          "landscape": true
+        },
+        {
+          "page": 7,
+          "scanDpi": 300
+        },
+        {
+          "page": 14,
+          "scanDpi": 400
+        }
+      ]
+    },
+    {
+      "file": "perf-09.pdf",
+      "description": "Synthetic document 9 dated 11 August 2026",
+      "date": "2026-08-11",
+      "originalCopy": "Copy",
+      "pages": 15,
+      "kind": "letter",
+      "pageSpecs": [
+        {
+          "page": 2,
+          "photo": true
+        },
+        {
+          "page": 4,
+          "landscape": true
+        },
+        {
+          "page": 7,
+          "scanDpi": 300
+        },
+        {
+          "page": 14,
+          "scanDpi": 400
+        }
+      ]
+    },
+    {
+      "file": "perf-10.pdf",
+      "description": "Synthetic document 10 dated 12 August 2026",
+      "date": "2026-08-12",
+      "originalCopy": "Original",
+      "pages": 15,
+      "kind": "invoice",
+      "pageSpecs": [
+        {
+          "page": 4,
+          "landscape": true
+        },
+        {
+          "page": 7,
+          "scanDpi": 300
+        },
+        {
+          "page": 14,
+          "scanDpi": 400
+        }
+      ]
+    },
+    {
+      "file": "perf-11.pdf",
+      "description": "Synthetic document 11 dated 13 August 2026",
+      "date": "2026-08-13",
+      "originalCopy": "Copy",
+      "pages": 15,
+      "kind": "email",
+      "pageSpecs": [
+        {
+          "page": 6,
+          "rotate": 90
+        },
+        {
+          "page": 7,
+          "scanDpi": 300
+        },
+        {
+          "page": 14,
+          "scanDpi": 400
+        }
+      ]
+    },
+    {
+      "file": "perf-12.pdf",
+      "description": "Synthetic document 12 dated 14 August 2026",
+      "date": "2026-08-14",
+      "originalCopy": "Original",
+      "pages": 15,
+      "kind": "minutes",
+      "pageSpecs": [
+        {
+          "page": 2,
+          "photo": true
+        },
+        {
+          "page": 6,
+          "rotate": 90
+        },
+        {
+          "page": 7,
+          "scanDpi": 300
+        },
+        {
+          "page": 14,
+          "scanDpi": 400
+        }
+      ]
+    },
+    {
+      "file": "perf-13.pdf",
+      "description": "Synthetic document 13 dated 15 August 2026",
+      "date": "2026-08-15",
+      "originalCopy": "Copy",
+      "pages": 15,
+      "kind": "letter",
+      "pageSpecs": [
+        {
+          "page": 6,
+          "rotate": 90
+        },
+        {
+          "page": 7,
+          "scanDpi": 300
+        },
+        {
+          "page": 14,
+          "scanDpi": 400
+        }
+      ]
+    },
+    {
+      "file": "perf-14.pdf",
+      "description": "Synthetic document 14 dated 16 August 2026",
+      "date": "2026-08-16",
+      "originalCopy": "Original",
+      "pages": 15,
+      "kind": "invoice",
+      "pageSpecs": [
+        {
+          "page": 6,
+          "rotate": 90
+        },
+        {
+          "page": 7,
+          "scanDpi": 300
+        },
+        {
+          "page": 14,
+          "scanDpi": 400
+        }
+      ]
+    },
+    {
+      "file": "perf-15.pdf",
+      "description": "Synthetic document 15 dated 17 August 2026",
+      "date": "2026-08-17",
+      "originalCopy": "Copy",
+      "pages": 15,
+      "kind": "email",
+      "pageSpecs": [
+        {
+          "page": 2,
+          "photo": true
+        },
+        {
+          "page": 6,
+          "rotate": 90
+        },
+        {
+          "page": 7,
+          "scanDpi": 300
+        },
+        {
+          "page": 14,
+          "scanDpi": 400
+        }
+      ]
+    },
+    {
+      "file": "perf-16.pdf",
+      "description": "Synthetic document 16 dated 18 August 2026",
+      "date": "2026-08-18",
+      "originalCopy": "Original",
+      "pages": 15,
+      "kind": "minutes",
+      "pageSpecs": [
+        {
+          "page": 6,
+          "rotate": 90
+        }
+      ]
+    },
+    {
+      "file": "perf-17.pdf",
+      "description": "Synthetic document 17 dated 19 August 2026",
+      "date": "2026-08-19",
+      "originalCopy": "Copy",
+      "pages": 15,
+      "kind": "letter",
+      "pageSpecs": [
+        {
+          "page": 6,
+          "rotate": 90
+        }
+      ]
+    },
+    {
+      "file": "perf-18.pdf",
+      "description": "Synthetic document 18 dated 20 August 2026",
+      "date": "2026-08-20",
+      "originalCopy": "Original",
+      "pages": 15,
+      "kind": "invoice",
+      "pageSpecs": [
+        {
+          "page": 2,
+          "photo": true
+        },
+        {
+          "page": 6,
+          "rotate": 90
+        }
+      ]
+    },
+    {
+      "file": "perf-19.pdf",
+      "description": "Synthetic document 19 dated 21 August 2026",
+      "date": "2026-08-21",
+      "originalCopy": "Copy",
+      "pages": 15,
+      "kind": "email",
+      "pageSpecs": [
+        {
+          "page": 6,
+          "rotate": 90
+        }
+      ]
+    },
+    {
+      "file": "perf-20.pdf",
+      "description": "Synthetic document 20 dated 22 August 2026",
+      "date": "2026-08-22",
+      "originalCopy": "Original",
+      "pages": 15,
+      "kind": "minutes",
+      "pageSpecs": [
+        {
+          "page": 6,
+          "rotate": 90
+        }
+      ]
+    },
+    {
+      "file": "perf-21.pdf",
+      "description": "Synthetic document 21 dated 23 August 2026",
+      "date": "2026-08-23",
+      "originalCopy": "Copy",
+      "pages": 15,
+      "kind": "letter",
+      "pageSpecs": [
+        {
+          "page": 2,
+          "photo": true
+        },
+        {
+          "page": 8,
+          "cropBox": [
+            30,
+            40,
+            545,
+            800
+          ]
+        }
+      ]
+    },
+    {
+      "file": "perf-22.pdf",
+      "description": "Synthetic document 22 dated 24 August 2026",
+      "date": "2026-08-24",
+      "originalCopy": "Original",
+      "pages": 15,
+      "kind": "invoice",
+      "pageSpecs": [
+        {
+          "page": 8,
+          "cropBox": [
+            30,
+            40,
+            545,
+            800
+          ]
+        }
+      ]
+    },
+    {
+      "file": "perf-23.pdf",
+      "description": "Synthetic document 23 dated 25 August 2026",
+      "date": "2026-08-25",
+      "originalCopy": "Copy",
+      "pages": 15,
+      "kind": "email",
+      "pageSpecs": [
+        {
+          "page": 8,
+          "cropBox": [
+            30,
+            40,
+            545,
+            800
+          ]
+        }
+      ]
+    },
+    {
+      "file": "perf-24.pdf",
+      "description": "Synthetic document 24 dated 26 August 2026",
+      "date": "2026-08-26",
+      "originalCopy": "Original",
+      "pages": 15,
+      "kind": "minutes",
+      "pageSpecs": [
+        {
+          "page": 2,
+          "photo": true
+        },
+        {
+          "page": 8,
+          "cropBox": [
+            30,
+            40,
+            545,
+            800
+          ]
+        }
+      ]
+    },
+    {
+      "file": "perf-25.pdf",
+      "description": "Synthetic document 25 dated 27 August 2026",
+      "date": "2026-08-27",
+      "originalCopy": "Copy",
+      "pages": 15,
+      "kind": "letter",
+      "pageSpecs": [
+        {
+          "page": 8,
+          "cropBox": [
+            30,
+            40,
+            545,
+            800
+          ]
+        }
+      ]
+    },
+    {
+      "file": "perf-26.pdf",
+      "description": "Synthetic document 26 dated 28 August 2026",
+      "date": "2026-08-28",
+      "originalCopy": "Original",
+      "pages": 15,
+      "kind": "invoice",
+      "pageSpecs": [
+        {
+          "page": 8,
+          "cropBox": [
+            30,
+            40,
+            545,
+            800
+          ]
+        }
+      ]
+    },
+    {
+      "file": "perf-27.pdf",
+      "description": "Synthetic document 27 dated 29 August 2026",
+      "date": "2026-08-29",
+      "originalCopy": "Copy",
+      "pages": 15,
+      "kind": "email",
+      "pageSpecs": [
+        {
+          "page": 2,
+          "photo": true
+        },
+        {
+          "page": 8,
+          "cropBox": [
+            30,
+            40,
+            545,
+            800
+          ]
+        }
+      ]
+    },
+    {
+      "file": "perf-28.pdf",
+      "description": "Synthetic document 28 dated 30 August 2026",
+      "date": "2026-08-30",
+      "originalCopy": "Original",
+      "pages": 15,
+      "kind": "minutes",
+      "pageSpecs": [
+        {
+          "page": 8,
+          "cropBox": [
+            30,
+            40,
+            545,
+            800
+          ]
+        }
+      ]
+    },
+    {
+      "file": "perf-29.pdf",
+      "description": "Synthetic document 29 dated 31 August 2026",
+      "date": "2026-08-31",
+      "originalCopy": "Copy",
+      "pages": 15,
+      "kind": "letter",
+      "pageSpecs": [
+        {
+          "page": 8,
+          "cropBox": [
+            30,
+            40,
+            545,
+            800
+          ]
+        }
+      ]
+    },
+    {
+      "file": "perf-30.pdf",
+      "description": "Synthetic document 30 dated 1 September 2026",
+      "date": "2026-09-01",
+      "originalCopy": "Original",
+      "pages": 15,
+      "kind": "invoice",
+      "pageSpecs": [
+        {
+          "page": 2,
+          "photo": true
+        },
+        {
+          "page": 8,
+          "cropBox": [
+            30,
+            40,
+            545,
+            800
+          ]
+        }
+      ]
+    }
+  ]
+}

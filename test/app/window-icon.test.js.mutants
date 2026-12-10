@@ -1,0 +1,53 @@
+# Broken copies of the checks on the windows' icon (build issue 206, ruling 9, and build issue 234, ruling 8): the judge in
+# test/app/window-icon.js and its own cases in test/app/window-icon.test.js, and the cases on the app window
+# (test/app/shell.test.js) and the PDF window (test/app/pdf-window.test.js) that call it. Each row breaks one guard of the
+# judge or of its stand-in theme, or drops the icon or the theme from a window, or moves an icon file, and the test named
+# in the row must go red. The rows on app/main/icon.js's own two functions are in test/app/icon.test.js.mutants.
+# Run with a broken-copy runner that reads this table. The runner is not in this repository.
+MUTANT_TREE=../..
+MUTANT_CMD=(node --test --test-name-pattern={cases} test/app/window-icon.test.js test/app/shell.test.js test/app/pdf-window.test.js)
+
+J=test/app/window-icon.js
+
+PASSES="each of the app's two icon files passes for its own theme and is a full path to its file in app/main"
+OTHER="the icon file of the other theme fails with both files' names"
+FAILS='an icon that is not given or is not the app icon file fails with its cause'
+THEME='the stand-in theme says updated after its colours change and not before'
+APP='the app window is given the icon file of the theme with each of its frames and the other file when the theme changes until it closes'
+PDF='the PDF window is given the icon file of the theme with each of its frames and the other file when the theme changes until it closes'
+SHELL='the shell gives the app window the icon file of the theme Electron reports'
+SHELL_PDF='the PDF window the shell shows carries the icon file of the theme and follows the theme until it is replaced or closed'
+
+# Each window is given the icon (ruling 9 of build issue 206), which is the file of the theme, and follows the theme
+# (ruling 8 of build issue 234).
+row W_APP "$APP" app/main/window.js "title: 'Court Bundler', icon: iconFor(nativeTheme), webPreferences" "title: 'Court Bundler', webPreferences"
+row W_APP_LIGHT "$APP,$SHELL" app/main/window.js 'icon: iconFor(nativeTheme), webPreferences' 'icon: iconFor({}), webPreferences'
+row W_APP_FOLLOW "$APP" app/main/window.js '  followTheme(nativeTheme, win);
+' ''
+row W_PDF "$PDF" app/main/pdf-window.js 'title, icon: iconFor(nativeTheme), ...(parent' 'title, ...(parent'
+row W_PDF_LIGHT "$PDF,$SHELL_PDF" app/main/pdf-window.js 'icon: iconFor(nativeTheme), ...(parent' 'icon: iconFor({}), ...(parent'
+row W_PDF_FOLLOW "$PDF,$SHELL_PDF" app/main/pdf-window.js '  followTheme(nativeTheme, win);
+' ''
+row W_FILE "$PASSES,$APP,$PDF" app/main/icon.js "path.join(__dirname, 'court-bundler.ico')" "path.join(__dirname, '..', 'court-bundler.ico')"
+row W_FILE_DARK "$PASSES,$APP,$PDF" app/main/icon.js "path.join(__dirname, 'court-bundler-dark.ico')" "path.join(__dirname, '..', 'court-bundler-dark.ico')"
+# The shell hands each window Electron's own theme.
+row W_SHELL_THEME "$SHELL" app/main/shell.js 'win = await createMainWindow(electron, {' 'win = await createMainWindow({ BrowserWindow: electron.BrowserWindow, nativeTheme: { on() {}, removeListener() {} } }, {'
+row W_SHELL_PDF_THEME "$SHELL_PDF" app/main/shell.js 'await createPdfWindow({ BrowserWindow, nativeTheme }, {' 'await createPdfWindow({ BrowserWindow, nativeTheme: { on() {}, removeListener() {} } }, {'
+
+# The judge's guards.
+row J_TYPE "$FAILS" $J "if (typeof icon !== 'string') return" 'if (icon === undefined) return'
+row J_EQUAL "$FAILS,$OTHER" $J 'if (icon !== wanted) problems.push' 'if (false) problems.push'
+row J_DARK "$PASSES,$OTHER" $J 'const wanted = dark ? ICON_DARK : ICON;' 'const wanted = ICON;'
+row J_LIGHT "$PASSES,$OTHER" $J 'const wanted = dark ? ICON_DARK : ICON;' 'const wanted = ICON_DARK;'
+row J_ADDRESS "$FAILS" $J 'if (/^[a-z][a-z0-9+.-]+:/i.test(icon) && !/^[A-Za-z]:[\\/]/.test(icon)) problems.push' 'if (false) problems.push'
+row J_MAIN "$FAILS" $J '|| path.dirname(icon) !== MAIN)' ')'
+row J_THERE "$FAILS" $J "if (!fs.existsSync(icon) || !fs.statSync(icon).isFile()) return [...problems, \`the icon \${icon} is not there\`];" ''
+row J_READ "$FAILS" $J "return [...problems, \`the icon \${icon} is not an icon file: \${error.message}\`];" "sizes = [];"
+row J_FRAMES "$FAILS" $J "if (sizes.join(' ') !== needed.join(' ')) problems.push" 'if (false) problems.push'
+
+# The stand-in for Electron's nativeTheme, which the windows' cases drive.
+row T_SAYS "$THEME" $J "    theme.emit('updated');
+" ''
+row T_ORDER "$THEME" $J "    theme.shouldUseDarkColors = to;
+    theme.emit('updated');" "    theme.emit('updated');
+    theme.shouldUseDarkColors = to;"

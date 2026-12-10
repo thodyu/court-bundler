@@ -1,0 +1,19 @@
+# Broken copies of the harness's check of the exe it is given (tools/net-watch.ps1), as build issue 233 changed it, for the
+# case of test/tools/net-watch.test.js that reads the script on any system: an exe named Court Bundler.exe is held to the
+# pin's hash of the built exe, and any other to Electron's own. The cases that run the harness need Windows and have no rows.
+# Run with a broken-copy runner that reads this table. The runner is not in this repository.
+MUTANT_TREE=../..
+MUTANT_CMD=(node --test --test-name-pattern={cases} test/tools/net-watch.test.js)
+
+N=tools/net-watch.ps1
+X=app/main/exe-pin.js
+
+HELD='the harness holds an exe named Court Bundler.exe to the pin'"'"'s hash of the built exe and any other to Electron'"'"'s own'
+
+# The field the exe is held to.
+row N_ELECTRON_ONLY "$HELD" $N 'if ($hash -ne $pin.$field) { Stop-Refused' 'if ($hash -ne $pin.electronExeSha256) { Stop-Refused'
+row N_NO_PICK "$HELD" $N '  $field = if ((Split-Path -Leaf $Electron) -ieq '"'"'Court Bundler.exe'"'"') { '"'"'courtBundlerExeSha256'"'"' } else { '"'"'electronExeSha256'"'"' }
+' ''
+row N_SWAPPED "$HELD" $N '{ '"'"'courtBundlerExeSha256'"'"' } else { '"'"'electronExeSha256'"'"' }' '{ '"'"'electronExeSha256'"'"' } else { '"'"'courtBundlerExeSha256'"'"' }'
+row N_CASE "$HELD" $N '-ieq '"'"'Court Bundler.exe'"'"'' '-ceq '"'"'Court Bundler.exe'"'"''
+row N_APP_RULE "$HELD" $X 'built: { field: '"'"'courtBundlerExeSha256'"'"',' 'built: { field: '"'"'signedExeSha256'"'"','

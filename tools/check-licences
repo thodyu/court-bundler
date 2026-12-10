@@ -1,0 +1,104 @@
+#!/usr/bin/env node
+'use strict';
+
+// Checks the licence of every package in the shipped tree (`npm ls --omit=dev
+// --all`) and fails on any whose licence is GPL or AGPL only, or is not plainly
+// allowed (a short list of reviewed SPDX identifiers in tools/lib/licences.js), or is
+// missing. It also fails when the tree holds no packages or npm reports one missing.
+// A package offered under a choice that includes the GPL is taken under its MIT
+// option, and the tool says so. It reads the fonts the app ships from the folders of
+// app/renderer/fonts/ under --root, and fails on a font with no licence file beside it
+// or with one that is not the SIL Open Font License 1.1. It then checks that
+// THIRD_PARTY_NOTICES.txt matches the notices generated from the tree and the fonts.
+//
+// Usage: node tools/check-licences [--write] [--notices file] [--root folder] [--ls file.json]
+//
+// --write    writes THIRD_PARTY_NOTICES.txt instead of comparing with it.
+// --notices  the notices file, default THIRD_PARTY_NOTICES.txt in the current folder.
+// --root     the folder holding node_modules, default the current folder.
+// --ls       reads `npm ls --omit=dev --all --json` output from a file instead
+//            of running npm, which is how the tests run it.
+// Exit 0 when all is well, 1 on a licence failure or out-of-date notices, 2 on a usage error.
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { runNpm } = require('./lib/npm');
+const { checkPackages, collectShipped, shippedFonts, loadPackage, renderNotices } = require('./lib/licences');
+
+function usage(message) {
+  console.error(`check-licences: ${message}`);
+  console.error('usage: check-licences [--write] [--notices file] [--root folder] [--ls file.json]');
+  process.exit(2);
+}
+
+const args = process.argv.slice(2);
+let write = false;
+let noticesFile = 'THIRD_PARTY_NOTICES.txt';
+let lsFile;
+let rootDir = '.';
+for (let i = 0; i < args.length; i++) {
+  if (args[i] === '--write') write = true;
+  else if (args[i] === '--notices') noticesFile = args[++i];
+  else if (args[i] === '--root') rootDir = args[++i];
+  else if (args[i] === '--ls') lsFile = args[++i];
+  else usage(`unknown argument ${args[i]}`);
+}
+if (!noticesFile) usage('--notices needs a file');
+
+function readTree() {
+  if (lsFile) return JSON.parse(fs.readFileSync(lsFile, 'utf8'));
+  let stdout;
+  try {
+    stdout = runNpm(['ls', '--omit=dev', '--all', '--json'], rootDir);
+  } catch (error) {
+    // npm ls exits non-zero for a tree problem but still prints the tree.
+    stdout = error.stdout;
+    if (!stdout) throw error;
+  }
+  return JSON.parse(stdout);
+}
+
+function fail(message) {
+  console.error(`check-licences: ${message}`);
+  process.exit(1);
+}
+
+let shipped;
+try {
+  shipped = collectShipped(readTree(), rootDir).map(loadPackage);
+} catch (error) {
+  fail(error.message);
+}
+if (shipped.length === 0) fail('no packages found in the shipped tree, run npm ci first');
+const result = checkPackages(shipped);
+
+for (const entry of result.entries) {
+  if (entry.note) console.log(`${entry.name}@${entry.version} (${entry.licence}): ${entry.note}`);
+}
+if (!result.ok) {
+  for (const f of result.failures) console.log(`${f.name}@${f.version}: ${f.reason}`);
+  process.exit(1);
+}
+
+// The fonts of the interface, each with the licence file beside it.
+const { fonts, failures: fontFailures } = shippedFonts(rootDir);
+if (fontFailures.length) {
+  for (const f of fontFailures) console.log(`${f.name}: ${f.reason}`);
+  process.exit(1);
+}
+
+const texts = new Map(shipped.map((p) => [`${p.name}@${p.version}`, p.texts]));
+const notices = renderNotices(result.entries.map((e) => ({ ...e, texts: texts.get(`${e.name}@${e.version}`) })), fonts);
+
+if (write) {
+  fs.writeFileSync(noticesFile, notices);
+  console.log(`wrote ${noticesFile} for ${result.entries.length} packages and ${fonts.length} fonts`);
+  process.exit(0);
+}
+
+const onDisk = fs.existsSync(noticesFile) ? fs.readFileSync(noticesFile, 'utf8').replace(/\r\n/g, '\n') : undefined;
+if (onDisk !== notices) {
+  console.log(`${path.basename(noticesFile)} is out of date or missing, run: npm run licences:write`);
+  process.exit(1);
+}
+console.log(`ok: ${result.entries.length} packages, all on the allowed list, ${fonts.length} fonts under the Open Font Licence, ${path.basename(noticesFile)} is current`);

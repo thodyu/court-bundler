@@ -1,0 +1,38 @@
+# Broken copies of the checks in test/tools/release-files.test.js on NOTICE (build issue 207, ruling 12, and build issue 209, ruling 5). Each row breaks
+# one fact that NOTICE's fourth line rests on, and the case named in the row must go red. The files the line names are in the release zip,
+# as the file list of a zip built by the release workflow shows: LICENSE (Electron's licence) and LICENSES.chromium.html (Chromium's credits), beside Court Bundler.exe.
+# Run with a broken-copy runner that reads this table. The runner is not in this repository.
+MUTANT_TREE=../..
+MUTANT_CMD=(node --test --test-name-pattern={cases} test/tools/release-files.test.js)
+
+T=test/tools/release-files.test.js
+
+FOUR='NOTICE holds the four lines and nothing else'
+WHERE="NOTICE names THIRD_PARTY_NOTICES.txt only for the packages and fonts it holds and names the zip's files for Electron and Chromium"
+
+# NOTICE as it was: it said THIRD_PARTY_NOTICES.txt holds Electron's and Chromium's licences, which it does not.
+row N_OLD "$FOUR" NOTICE "The licences and notices of its packages and fonts are in THIRD_PARTY_NOTICES.txt, beside this file. Electron's licence is in the file LICENSE and Chromium's credits are in the file LICENSES.chromium.html, both beside Court Bundler.exe at the top of the release zip. The file LICENSE beside this one is the Apache License 2.0 of Court Bundler." 'Their licences and notices are in THIRD_PARTY_NOTICES.txt.'
+# NOTICE no longer says which LICENSE is which, so the file beside NOTICE (Court Bundler's own) is read as Electron's.
+row N_APACHE "$WHERE" NOTICE 'The file LICENSE beside this one is the Apache License 2.0 of Court Bundler.' "The file LICENSE beside this one is Electron's."
+# NOTICE says where THIRD_PARTY_NOTICES.txt is no longer, and the exe is not the one the files sit beside.
+row N_BESIDE "$WHERE" NOTICE 'THIRD_PARTY_NOTICES.txt, beside this file.' 'THIRD_PARTY_NOTICES.txt.'
+row N_EXE "$WHERE" NOTICE 'beside Court Bundler.exe' 'beside Court Bundler.exe or elsewhere'
+# The notices file no longer says that it holds the packages and then the fonts.
+row T_HEADER "$WHERE" THIRD_PARTY_NOTICES.txt 'ships the packages below, and after them the fonts' 'ships the fonts below, and after them the packages'
+# The zip's file list no longer holds the exe that the two files sit beside.
+row Z_EXE "$WHERE" test/tools/build-portable.test.js "    'Court Bundler.exe',
+    'LICENSE'," "    'LICENSE',"
+# NOTICE names another file for Chromium's credits than the one the zip holds.
+row N_CREDITS "$FOUR" NOTICE 'LICENSES.chromium.html' 'CREDITS.html'
+# NOTICE says the licence of Electron is in a file the zip does not hold.
+row N_LICENCE "$FOUR" NOTICE "Electron's licence is in the file LICENSE" "Electron's licence is in the file LICENSE.txt"
+# The test's own line and NOTICE agree, but the zip's file list no longer holds the credits file.
+row Z_CREDITS "$WHERE" test/tools/build-portable.test.js "    'LICENSES.chromium.html',
+" ''
+# The zip's file list no longer holds Electron's licence.
+row Z_LICENCE "$WHERE" test/tools/build-portable.test.js "    'LICENSE',
+    'LICENSES.chromium.html'," "    'LICENSES.chromium.html',"
+# The notices file gains an entry for Electron, so NOTICE's first claim, that it holds packages and fonts only, is no longer the whole of it.
+row T_ELECTRON "$WHERE" THIRD_PARTY_NOTICES.txt 'Where a package is offered under' $'Electron is listed too.\n\nWhere a package is offered under'
+# The Licences screen reads another file for the credits than the one NOTICE names.
+row S_CREDITS "$WHERE" app/main/licences.js "CREDITS = 'LICENSES.chromium.html'" "CREDITS = 'CREDITS.html'"

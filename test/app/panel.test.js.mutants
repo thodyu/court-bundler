@@ -1,0 +1,34 @@
+# Broken copies of the Electron checksum check as build issue 233 changed it (app/main/panel.js and app/main/exe-pin.js), for
+# test/app/panel.test.js: the running exe is held to the pin's hash of the built Court Bundler.exe or of Electron's own
+# electron.exe, which its file name picks, and the result says which (ruling 1). Each row breaks one part, and the case
+# named in the row must go red. The cases older than build issue 233 have no rows.
+# Run with a broken-copy runner that reads this table. The runner is not in this repository.
+MUTANT_TREE=../..
+MUTANT_CMD=(node --test --test-name-pattern={cases} test/app/panel.test.js)
+
+A=app/main/panel.js
+X=app/main/exe-pin.js
+
+CLONE='started from a clone with Electron'"'"'s own electron.exe the check holds Electron'"'"'s published hash and says so'
+BUILT='run as the built Court Bundler.exe the check holds the pinned hash of the built exe and says so'
+UPPER='run as the built COURT BUNDLER.EXE the check holds the pinned hash of the built exe and says so'
+RENAMED='a Court Bundler.exe that is Electron'"'"'s own electron.exe under that name does not match and the check names the built exe'"'"'s hash'
+SWAPPED='an electron.exe that holds the built exe'"'"'s bytes does not match and the check names Electron'"'"'s hash'
+LACKS='a pin with no hash of the built exe shows that the built exe does not match and gives the reason'
+NAME='an exe is told as the built one by its file name alone and without regard to case'
+
+# Which hash the exe is held to (exe-pin.js).
+row X_ALWAYS_ELECTRON "$BUILT,$RENAMED,$NAME" $X 'BUILT_EXE.toLowerCase() ? PINS.built : PINS.electron)' 'BUILT_EXE.toLowerCase() ? PINS.electron : PINS.electron)'
+row X_ALWAYS_BUILT "$CLONE,$SWAPPED,$NAME" $X 'BUILT_EXE.toLowerCase() ? PINS.built : PINS.electron)' 'BUILT_EXE.toLowerCase() ? PINS.built : PINS.built)'
+row X_CASE "$UPPER,$NAME" $X 'path.win32.basename(String(exePath)).toLowerCase() === BUILT_EXE.toLowerCase()' 'path.win32.basename(String(exePath)) === BUILT_EXE'
+row X_WHOLE_PATH "$BUILT,$NAME" $X 'path.win32.basename(String(exePath))' 'String(exePath)'
+row X_SLASHES "$NAME" $X 'path.win32.basename(' 'path.posix.basename('
+row X_ENDS "$NAME" $X '(path.win32.basename(String(exePath)).toLowerCase() === BUILT_EXE.toLowerCase() ?' '(String(exePath).toLowerCase().endsWith(BUILT_EXE.toLowerCase()) ?'
+row X_FIELDS "$RENAMED,$NAME" $X 'built: { field: '"'"'courtBundlerExeSha256'"'"',' 'built: { field: '"'"'electronExeSha256'"'"','
+row X_WORDS "$BUILT" $X 'words: '"'"'the pinned hash of Court Bundler.exe'"'"' },' 'words: "the pinned hash of Electron'"'"'s electron.exe" },'
+
+# The check itself (panel.js): the field it reads and the words of its result.
+row A_FIELD "$BUILT,$RENAMED" $A 'typeof fields[held.field] === '"'"'string'"'"' ? fields[held.field].toLowerCase() : null;' 'typeof fields.electronExeSha256 === '"'"'string'"'"' ? fields.electronExeSha256.toLowerCase() : null;'
+row A_MATCHES "$CLONE,$BUILT" $A 'const matches = (held) => `matches ${held.words}`;' 'const matches = () => '"'"'matches the pinned hash'"'"';'
+row A_DIFFERS "$RENAMED,$SWAPPED" $A 'const differs = (held) => `does not match ${held.words}`;' 'const differs = () => '"'"'does not match'"'"';'
+row A_REASON "$LACKS" $A 'holds no ${held.field}, ${held.words}`' 'holds no SHA-256 for electron.exe`'

@@ -1,0 +1,126 @@
+# Broken copies of the checks in test/tools/svg.test.js (build issue 206). Each row breaks one guard of tools/lib/svg.js
+# (the XML reader, checkSvg and rasterize, the first two moved from the logo test of the build's prototypes, which is not in this repository, with their rows), or one
+# fact of an SVG file of docs/logo/ that a test holds, and the test named in the row must go red.
+# Run with a broken-copy runner that reads this table. The runner is not in this repository.
+MUTANT_TREE=../..
+MUTANT_CMD=(node --test --test-name-pattern={cases} test/tools/svg.test.js)
+
+S=tools/lib/svg.js
+D=docs/logo
+
+READS='the XML reader passes a well-formed file and gives its elements'
+READER='the XML reader refuses a file that is not well formed or is empty or holds what it does not know'
+BOX='an SVG with no viewBox or with a root that is not an svg element fails'
+ADDR='an SVG that names an address or a file outside the tree or a file that is not there fails'
+FONT='an SVG whose text is in another font or that loads a font file other than the one the app ships fails'
+FILES='docs/logo holds the SVG files of the icon and the top bar and no other'
+SVGS='each SVG of docs/logo is well formed with a viewBox and names no font file or address outside the tree'
+CENTRE="the icon's SVG holds the mark within 1 unit of the middle of its box across and cuts none of it"
+FILL='rasterize fills a shape on whole pixels in its colour and leaves the rest clear'
+RULE='rasterize fills by the nonzero rule and paints the file in order and covers part of a pixel in part'
+MAP='rasterize maps the origin and the size of the viewBox onto the pixels and moves a group by its translate'
+STROKE='rasterize strokes with butt ends and a miter join with the stroke centred on the line'
+JOIN='a stroke that turns back on itself gets no join and a turn sharper than the miter limit gets a bevel'
+ARC='rasterize draws a circular arc as part of a circle'
+REFUSE='rasterize refuses what it does not draw as a browser draws it'
+
+# The XML reader.
+row COMMENT "$READER" $S "if (comment.includes('--')) problems.push(" 'if (false) problems.push('
+row CLOSE "$READER" $S 'if (!element || element.name !== closing) problems.push(' 'if (false) problems.push('
+row TWICE "$READER" $S 'if (name in attrs) problems.push(' 'if (false) problems.push('
+row AMP_ATTR "$READER" $S 'if (ENTITY.test(value)) problems.push(' 'if (false) problems.push('
+row AMP_TEXT "$READER" $S 'if (ENTITY.test(chars)) problems.push(' 'if (false) problems.push('
+row OUTSIDE "$READER" $S "problems.push('text outside the root element');" ''
+row OPEN "$READER" $S 'for (const element of open) problems.push(' 'for (const element of []) problems.push('
+row ROOTS "$READER" $S 'if (roots !== 1) problems.push(' 'if (false) problems.push('
+row QUOTES "$READER" $S '[\w:.-]*="[^"<]*")*)\s*(\/?)>' '[\w:.-]*=(?:"[^"<]*"|\w+))*)\s*(\/?)>'
+row NOT_FORMED "$READER" $S 'if (!m) return { elements, problems: [...problems, `it is not well formed at character ${at}`] };' 'if (!m) return { elements, problems };'
+row PARENT "$READS" $S 'parent: open.at(-1) ?? null' 'parent: null'
+
+# checkSvg: the root, and the files and addresses an SVG names.
+row NS "$BOX" $S "if (svg.name !== 'svg' || svg.attrs.xmlns !== SVG_NS) say(" 'if (false) say('
+row BOX_NONE "$BOX" $S 'if (!box || Number(box[1]) <= 0 || Number(box[2]) <= 0) say(' 'if (false) say('
+row BOX_ZERO "$BOX" $S 'Number(box[1]) <= 0 || ' ''
+row ADDR_ATTR "$ADDR" $S "if (value.includes('//')) say(" 'if (false) say('
+row ADDR_TEXT "$ADDR" $S "element.text.includes('//') || " ''
+row IMPORT "$ADDR" $S " || element.text.includes('@import')" ''
+row SCHEME "$ADDR" $S '/^[a-z][a-z0-9+.-]*:/i.test(name) || ' ''
+row ROOTED "$ADDR" $S " || name.startsWith('/')) {" ') {'
+row LEAVES "$ADDR" $S "if (inside.startsWith('..') || path.isAbsolute(inside)) {" 'if (false) {'
+row NO_FILE "$ADDR" $S 'if (!fs.existsSync(full) || !fs.statSync(full).isFile()) {' 'if (false) {'
+row DECODE "$ADDR" $S "try { relative = decodeURIComponent(name.split('#')[0]); } catch {" "try { relative = name.split('#')[0]; } catch {"
+row HREF "$ADDR" $S 'if (/(^|:)(href|src)$/.test(name)) named.push(value);' ''
+row URL_ATTR "$ADDR" $S 'named.push(...urlsIn(value));' ''
+row URL_TEXT "$ADDR" $S 'named.push(...urlsIn(element.text));' ''
+
+# checkSvg: the fonts.
+row OTHER_FILE "$FONT" $S 'if (fonts.at(-1) !== GEIST) say(' 'if (false) say('
+row FAMILY "$FONT" $S 'for (const family of families) {' 'for (const family of []) {'
+row TEXT_FAMILY "$FONT" $S "if (element.attrs['font-family'] !== 'Geist') say('a text element whose font-family is not Geist');" ''
+row FACE "$FONT" $S 'if (texts.length && !fonts.includes(GEIST)) say(' 'if (false) say('
+row STYLE_ATTR "$FONT" $S "if (name === 'style' || name === 'font') say(" 'if (false) say('
+row SHORTHAND "$FONT" $S 'if (/(^|[\s;{])font\s*:/.test(element.text)) say(' 'if (false) say('
+row FAMILY_ATTR "$FONT" $S "if (name === 'font-family') families.push(value);" ''
+row FAMILY_CSS "$FONT" $S 'families.push(m[1].trim());' 'void m;'
+
+# The SVG files of docs/logo/.
+row D_LIST "$FILES" test/tools/svg.test.js "'mark-16.svg', 'mark-20-dark.svg', 'mark-20.svg', 'mark-24-dark.svg', 'mark-24.svg', 'mark-bar.svg'];" "'mark-16.svg', 'mark-20-dark.svg', 'mark-20.svg', 'mark-24-dark.svg', 'mark-bar.svg'];"
+# Build issue 234: the drawing for 20 px and the drawings of the dark icon file are on the list and are held as the others are.
+row D_LIST_20 "$FILES" test/tools/svg.test.js "'mark-16.svg', 'mark-20-dark.svg', 'mark-20.svg', 'mark-24-dark.svg', 'mark-24.svg', 'mark-bar.svg'];" "'mark-16.svg', 'mark-20-dark.svg', 'mark-24-dark.svg', 'mark-24.svg', 'mark-bar.svg'];"
+row D_LIST_DARK "$FILES" test/tools/svg.test.js "const LOGO_SVGS = ['icon-dark.svg', 'icon.svg'," "const LOGO_SVGS = ['icon.svg',"
+row D_DARK_BOX "$SVGS" $D/icon-dark.svg ' viewBox="-1 0 32 32"' ''
+row D_20_FONT "$SVGS" $D/mark-20.svg '<g id="mark">' '<g id="mark" font-family="Arial">'
+row D_20_DARK_URL "$SVGS" $D/mark-20-dark.svg '<g id="mark">' '<g id="mark"><path d="M0 0h1" fill="url(../../../outside.svg#p)"/>'
+row D_BOX "$SVGS" $D/icon.svg ' viewBox="-1 0 32 32"' ''
+row D_FORM "$SVGS" $D/mark-bar.svg '</g>' ''
+row D_FONT "$SVGS" $D/mark-16.svg '<g id="mark">' '<g id="mark" font-family="Arial">'
+row D_URL "$SVGS" $D/icon.svg '<g id="mark">' '<g id="mark"><path d="M0 0h1" fill="url(../../../outside.svg#p)"/>'
+row D_TEXT "$SVGS" $D/mark-bar.svg '<g id="mark">' '<g id="mark"><text>B</text>'
+row D_NO_MARK "$SVGS" $D/mark-16.svg '<g id="mark">' '<g id="drawing">'
+row D_CENTRE "$CENTRE" $D/icon.svg ' viewBox="-1 0 32 32"' ' viewBox="0 0 32 32"'
+row D_CENTRE_CUT "$CENTRE" $D/icon.svg ' viewBox="-1 0 32 32"' ' viewBox="1 0 32 32"'
+
+# rasterize: what it reads.
+row R_ELEMENT "$REFUSE" $S '    if (!allowed) refuse(`a ${element.name} element, which this reader does not draw`);
+' ''
+row R_ATTRIBUTE "$REFUSE" $S '      if (!allowed.includes(name)) refuse(' '      if (false) refuse('
+row R_TEXT "$REFUSE" $S "if (element.name !== 'title' && element.text.trim()) refuse(" 'if (false) refuse('
+row R_TRANSFORM "$REFUSE" $S 'if (!m || !Number.isFinite(Number(m[1])) || (m[2] !== undefined && !Number.isFinite(Number(m[2])))) refuse(' 'if (!m) return [0, 0]; if (false) refuse('
+row R_COLOUR "$REFUSE" $S '  if (!m) refuse(`a ${what} of ${value}' '  if (!m) return [0, 0, 0]; if (false) refuse(`a ${what} of ${value}'
+row R_CIRCLE "$REFUSE" $S 'if (rx !== ry || turn !== 0) refuse(' 'if (false) refuse('
+row R_FLAG "$REFUSE" $S 'if (value !== 0 && value !== 1) refuse(' 'if (false) refuse('
+row R_COMMAND "$REFUSE" $S "refuse(\`the path \${d} has the command \${command}, which this reader does not draw\`);" 'tokens.length = 0;'
+row R_LEFTOVER "$REFUSE" $S '  if (leftover) refuse(' '  if (false) refuse('
+row R_BEFORE_M "$REFUSE" $S 'if (!subpaths.length || subpaths.at(-1).closed) refuse(' 'if (!subpaths.length) subpaths.push({ points: [[0, 0]], closed: false }); if (false) refuse('
+row R_FIRST_NUMBER "$REFUSE" $S "else if (command === null) refuse(\`the path \${d} starts with a number\`);" "else if (command === null) command = 'M';"
+row R_FEW "$REFUSE" $S "if (token === undefined || /[A-Za-z]/.test(token)) refuse(" 'if (false) refuse('
+row R_BOX "$REFUSE" $S 'if (box.length !== 4 || !box.every(Number.isFinite) || box[2] <= 0 || box[3] <= 0) refuse(' 'if (false) refuse('
+row R_EVEN "$REFUSE" $S 'if (boxWidth * height !== boxHeight * width) refuse(' 'if (false) refuse('
+row R_NS "$REFUSE" $S "if (svg.name !== 'svg' || svg.attrs.xmlns !== SVG_NS) refuse(" 'if (false) refuse('
+row R_WELL "$REFUSE" $S "  if (problems.length) refuse(problems.join('; '));
+  const svg = elements[0];
+  if (svg.name !== 'svg'" "  const svg = elements[0];
+  if (svg.name !== 'svg'"
+row R_WIDTH "$REFUSE" $S 'if (!(strokeWidth > 0)) refuse(' 'if (false) refuse('
+
+# rasterize: how it draws.
+row R_COLOUR_ORDER "$FILL" $S 'return m.slice(1).map((hex) => parseInt(hex, 16) / 255);' 'return m.slice(1).reverse().map((hex) => parseInt(hex, 16) / 255);'
+row R_NONZERO "$RULE" $S 'if (before === 0 && winding !== 0) from = x;
+        else if (before !== 0 && winding === 0) addSpan(' 'if (before % 2 === 0 && winding % 2 !== 0) from = x;
+        else if (before % 2 !== 0 && winding % 2 === 0) addSpan('
+row R_ORDER "$RULE" $S "premultiplied[p] = r * a + premultiplied[p] * (1 - a);" "premultiplied[p] = premultiplied[p + 3] ? premultiplied[p] : r * a;"
+row R_PART "$RULE" $S 'if (part > 0) cover[offset + column] += part / LINES;' 'if (part > 0) cover[offset + column] += 1 / LINES;'
+row R_ORIGIN_X "$MAP" $S 'const toGrid = ([x, y]) => [(x + mx - left) * scale' 'const toGrid = ([x, y]) => [(x + mx) * scale'
+row R_ORIGIN_Y "$MAP" $S '(y + my - top) * scale]' '(y + my) * scale]'
+row R_SCALE "$MAP" $S 'const scale = width / boxWidth;' 'const scale = 1;'
+row R_GROUPS "$MAP" $S 'for (let up = element.parent; up; up = up.parent) {' 'for (let up = element.parent; up && up === element.parent; up = up.parent) {'
+row R_TRANSLATE_Y "$MAP" $S 'return [Number(m[1]), Number(m[2] ?? 0)];' 'return [Number(m[1]), 0];'
+row R_BUTT "$STROKE" $S 'pieces.push(clockwise([[x1 + nx, y1 + ny], [x2 + nx, y2 + ny], [x2 - nx, y2 - ny], [x1 - nx, y1 - ny]]));' 'pieces.push(clockwise([[x1 + nx - ux * half, y1 + ny - uy * half], [x2 + nx + ux * half, y2 + ny + uy * half], [x2 - nx + ux * half, y2 - ny + uy * half], [x1 - nx - ux * half, y1 - ny - uy * half]]));'
+row R_MITER "$STROKE" $S 'const tip = [px + (bx / norm) * half * ratio, py + (by / norm) * half * ratio];' 'const tip = [px + (bx / norm) * half, py + (by / norm) * half];'
+row R_CLOSED_JOIN "$STROKE" $S 'for (let i = closed ? 0 : 1; i < count; i += 1) {' 'for (let i = 1; i < count; i += 1) {'
+row R_HALF "$STROKE" $S 'const half = width / 2;' 'const half = width;'
+row R_LIMIT "$JOIN" $S 'if (Math.abs(cross) < 1e-12 || ratio > 4) {' 'if (Math.abs(cross) < 1e-12) {'
+row R_BACK "$JOIN" $S 'if (Math.abs(area2([[px, py], a, b])) > 1e-12) pieces.push(' 'pieces.push('
+row R_ARC_SIDE "$ARC" $S 'const sign = large === sweep ? -1 : 1;' 'const sign = large === sweep ? 1 : -1;'
+row R_ARC_SWEEP "$ARC" $S 'if (sweep && turn < 0) turn += 2 * Math.PI;' ''
+row R_ARC_PIECES "$ARC" $S 'const pieces = Math.max(1, Math.ceil((Math.abs(turn) / (Math.PI / 2)) * 16));' 'const pieces = 1;'

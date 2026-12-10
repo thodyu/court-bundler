@@ -1,0 +1,87 @@
+{
+  "name": "state-disputed",
+  "holds": "Spec section 5.2: 8 documents of 2 pages each for the disputed bundle. Documents 1 to 4 are the Claimant's, 5 to 8 the Defendant's. All Copy.",
+  "matter": {
+    "court": "IN THE STATE COURTS OF THE REPUBLIC OF SINGAPORE",
+    "caseNumber": "DC/OC 0000/2026 (synthetic)",
+    "title": "Alpha Synthetic Pte Ltd v Beta Synthetic Pte Ltd",
+    "claimant": "Alpha Synthetic Pte Ltd",
+    "defendant": "Beta Synthetic Pte Ltd",
+    "firm": "Example Firm (synthetic)"
+  },
+  "bundle": "disputed",
+  "documents": [
+    {
+      "file": "doc-01.pdf",
+      "description": "Letter from Alpha Synthetic Pte Ltd to Beta Synthetic Pte Ltd dated 1 April 2026",
+      "date": "2026-04-01",
+      "originalCopy": "Copy",
+      "pages": 2,
+      "kind": "letter",
+      "party": "Claimant"
+    },
+    {
+      "file": "doc-02.pdf",
+      "description": "Email from Alpha Synthetic Pte Ltd to Beta Synthetic Pte Ltd dated 2 April 2026",
+      "date": "2026-04-02",
+      "originalCopy": "Copy",
+      "pages": 2,
+      "kind": "email",
+      "party": "Claimant"
+    },
+    {
+      "file": "doc-03.pdf",
+      "description": "Invoice from Alpha Synthetic Pte Ltd to Beta Synthetic Pte Ltd dated 3 April 2026",
+      "date": "2026-04-03",
+      "originalCopy": "Copy",
+      "pages": 2,
+      "kind": "invoice",
+      "party": "Claimant"
+    },
+    {
+      "file": "doc-04.pdf",
+      "description": "Note of telephone call from Alpha Synthetic Pte Ltd to Beta Synthetic Pte Ltd dated 4 April 2026",
+      "date": "2026-04-04",
+      "originalCopy": "Copy",
+      "pages": 2,
+      "kind": "minutes",
+      "party": "Claimant"
+    },
+    {
+      "file": "doc-05.pdf",
+      "description": "Letter from Beta Synthetic Pte Ltd to Alpha Synthetic Pte Ltd dated 5 April 2026",
+      "date": "2026-04-05",
+      "originalCopy": "Copy",
+      "pages": 2,
+      "kind": "letter",
+      "party": "Defendant"
+    },
+    {
+      "file": "doc-06.pdf",
+      "description": "Email from Beta Synthetic Pte Ltd to Alpha Synthetic Pte Ltd dated 6 April 2026",
+      "date": "2026-04-06",
+      "originalCopy": "Copy",
+      "pages": 2,
+      "kind": "email",
+      "party": "Defendant"
+    },
+    {
+      "file": "doc-07.pdf",
+      "description": "Invoice from Beta Synthetic Pte Ltd to Alpha Synthetic Pte Ltd dated 7 April 2026",
+      "date": "2026-04-07",
+      "originalCopy": "Copy",
+      "pages": 2,
+      "kind": "invoice",
+      "party": "Defendant"
+    },
+    {
+      "file": "doc-08.pdf",
+      "description": "Note of telephone call from Beta Synthetic Pte Ltd to Alpha Synthetic Pte Ltd dated 8 April 2026",
+      "date": "2026-04-08",
+      "originalCopy": "Copy",
+      "pages": 2,
+      "kind": "minutes",
+      "party": "Defendant"
+    }
+  ]
+}

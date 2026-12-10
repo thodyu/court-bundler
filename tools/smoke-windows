@@ -1,0 +1,170 @@
+#!/usr/bin/env node
+'use strict';
+
+// Smoke-tests the portable zip of build issue 116 once it is extracted (build issue 141), on Windows. It starts the
+// extracted Court Bundler.exe under tools/net-watch.ps1, so the run fails on any network call, with
+// no Node or npm on the PATH the app is given. Then it drives the app through its first screen, a
+// bundle built from the shipped demo matter and the check report on that bundle opened in the PDF
+// window, as tools/lib/smoke.js says, and it closes every process it started. Nothing is
+// downloaded, and nothing in the checkout is run as part of the app: the app is the extracted
+// folder's own resources/app.
+//
+// Usage: node tools/smoke-windows --exe <extracted folder>\Court Bundler.exe --out <new folder>
+//
+// --exe  the Court Bundler.exe of a folder that Expand-Archive made from the zip. The folder must lie
+//        outside this checkout, and hold resources/app and Court Bundler demo\matter.
+// --out  a folder that does not exist yet. It ends holding steps.txt (each step, and each note),
+//        screenshots/ (01 to 04, and 99-failure.png when a step fails), net-watch-console.txt (what
+//        net-watch printed) and net-watch/ (poll.csv, net-log.json and summary.txt, as net-watch.ps1
+//        writes them), the run's artefacts.
+// Exit 0 when every step and net-watch pass and nothing had to be stopped by force, 1 when a step or
+// net-watch fails, when the app did not close and was stopped, or when net-watch did not end in time
+// and was stopped (smoke.exitCode), 2 on a usage error or a refusal before the app starts. A failed
+// step is a line starting step <name>: FAIL.
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawn, spawnSync } = require('node:child_process');
+const smoke = require('./lib/smoke');
+const { OUTPUT } = require('../app/main/paths');
+const { PINS } = require('../app/main/exe-pin');
+const { BANNER } = require('../engine/time/rules');
+
+const REPO = path.resolve(__dirname, '..');
+const { SmokeError } = smoke;
+
+function refuse(message) {
+  console.error(`smoke-windows: ${message}`);
+  console.error('usage: node tools/smoke-windows --exe <extracted folder>\\Court Bundler.exe --out <new folder>');
+  process.exit(2);
+}
+
+const system32 = (...parts) => path.win32.join(process.env.SystemRoot || 'C:\\Windows', 'System32', ...parts);
+
+async function main() {
+  let given;
+  try {
+    given = smoke.parseArgs(process.argv.slice(2));
+  } catch (error) {
+    if (error instanceof SmokeError) refuse(error.message);
+    throw error;
+  }
+  const exe = path.resolve(given.exe);
+  const folder = path.dirname(exe);
+  const out = path.resolve(given.out);
+  const app = path.join(folder, 'resources', 'app');
+  const matter = path.join(folder, 'Court Bundler demo', 'matter');
+  const stat = (p) => {
+    const s = fs.statSync(p, { throwIfNoEntry: false });
+    return !s ? null : s.isDirectory() ? 'folder' : s.isFile() ? 'file' : 'other';
+  };
+  const refusal = smoke.refusalFor({ platform: process.platform, exe, out, repo: REPO, stat });
+  if (refusal) refuse(refusal);
+  fs.mkdirSync(path.join(out, 'screenshots'), { recursive: true });
+
+  const pin = JSON.parse(fs.readFileSync(path.join(REPO, 'tools', 'electron-pin.json'), 'utf8'));
+  const { version } = JSON.parse(fs.readFileSync(path.join(REPO, 'package.json'), 'utf8'));
+  const expect = { appVersion: version, electronVersion: pin.version, exe, exeSha256: pin[PINS.built.field] };
+
+  const [remoteDebuggingPort, inspectPort] = await smoke.freePorts();
+  const netWatchOut = path.join(out, 'net-watch');
+  // Every line the run says, kept for steps.txt as well as shown. A line for stderr is a note or a stop.
+  const lines = [];
+  const log = (line, { stderr = false } = {}) => {
+    lines.push(line);
+    (stderr ? console.error : console.log)(stderr ? `smoke-windows: ${line}` : line);
+  };
+  const logFile = fs.openSync(path.join(out, 'net-watch-console.txt'), 'w');
+  // net-watch is Windows PowerShell 5.1, started with no PSModulePath (smoke.withoutPSModulePath says why)
+  // and no Node or npm on its PATH.
+  const netWatch = smoke.startNetWatch({
+    spawn,
+    env: process.env,
+    exists: (file) => fs.existsSync(file),
+    cwd: folder,
+    logFile,
+    repo: REPO,
+    exe,
+    app,
+    out: netWatchOut,
+    nodeExe: process.execPath,
+    remoteDebuggingPort,
+    inspectPort,
+    powershell: system32('WindowsPowerShell', 'v1.0', 'powershell.exe'),
+  });
+  let quitting = false;
+  const netWatchExit = new Promise((resolve) => netWatch.on('exit', (code) => resolve(code)));
+  const endedEarly = smoke.netWatchEndedEarly(netWatchExit, () => quitting);
+  endedEarly.catch(() => {});
+
+  let failure = null;
+  let appPid = null;
+  let inspector = null;
+  let cdp = null;
+  try {
+    const drive = (async () => {
+      const page = await smoke.waitFor(() => smoke.listTargets(remoteDebuggingPort), (list) => list.some((t) => t.type === 'page' && t.url === smoke.UI_URL), { what: "the app window on Chromium's debugging port", timeoutMs: 90000 });
+      cdp = await smoke.connect(page.find((t) => t.url === smoke.UI_URL).webSocketDebuggerUrl);
+      const inspected = await smoke.waitFor(() => smoke.listTargets(inspectPort), (list) => list.length > 0, { what: "the main process on Node's inspector port", timeoutMs: 30000 });
+      inspector = await smoke.connect(inspected[0].webSocketDebuggerUrl);
+      appPid = await smoke.evaluate(inspector, 'process.pid');
+      const shoot = async (client, name) => {
+        const shot = await client.send('Page.captureScreenshot', { format: 'png' });
+        fs.writeFileSync(path.join(out, 'screenshots', `${name}.png`), Buffer.from(shot.data, 'base64'));
+      };
+      const listPage = () => smoke.listTargets(remoteDebuggingPort);
+      const driver = {
+        page: {
+          eval: (expression) => smoke.evaluate(cdp, expression),
+          screenshot: smoke.screenshotter({ page: cdp, list: listPage, open: smoke.connect, shoot, say: log }),
+          pdfWindow: () => smoke.pdfWindowUrl(listPage),
+        },
+        main: { eval: (expression) => smoke.evaluate(inspector, expression) },
+      };
+      const run = smoke.runSteps(smoke.driveSteps({ ...driver, matter, outputDir: path.join(matter, OUTPUT), expect, expectBanner: BANNER }), { log });
+      await run;
+    })();
+    await Promise.race([drive, endedEarly]);
+  } catch (error) {
+    failure = error;
+    // runSteps has said its own failing step through log. Any other failure is said here.
+    const said = smoke.failureLine(error);
+    if (said) log(said);
+    // What the window showed when the run failed, for the artefacts. It is best effort, since the
+    // window may be what failed.
+    if (cdp) {
+      try {
+        const shot = await cdp.send('Page.captureScreenshot', { format: 'png' });
+        fs.writeFileSync(path.join(out, 'screenshots', '99-failure.png'), Buffer.from(shot.data, 'base64'));
+      } catch (shotError) {
+        console.error(`smoke-windows: no screenshot of the failure: ${shotError.message}`);
+      }
+    }
+  }
+
+  // Closing, as smoke.closeDown says: the app is asked to quit, so Chromium writes the net log, the
+  // client on Node's inspector is let go at once, and what does not end is closed, then stopped. The only calls left here are the ones that need
+  // Windows. An app or a net-watch that had to be stopped fails the run (smoke.exitCode).
+  quitting = true;
+  const stop = (args) => spawnSync(system32('taskkill.exe'), args, { stdio: 'ignore' });
+  const closed = await smoke.closeDown({
+    failure,
+    netWatchExit,
+    quit: inspector ? () => smoke.evaluate(inspector, smoke.QUIT) : undefined,
+    closePage: cdp ? () => cdp.send('Page.close') : undefined,
+    closeInspector: () => inspector && inspector.close(),
+    closeClients: () => cdp && cdp.close(),
+    stopApp: appPid ? () => stop(['/PID', String(appPid), '/T', '/F']) : undefined,
+    stopNetWatch: () => stop(['/PID', String(netWatch.pid), '/T', '/F']),
+    say: (line) => log(line, { stderr: true }),
+  });
+  fs.closeSync(logFile);
+  log(smoke.netWatchLine(closed.code));
+  fs.writeFileSync(path.join(out, 'steps.txt'), `${lines.join('\n')}\n`);
+  process.exit(closed.exit);
+}
+
+main().catch((error) => {
+  console.error(`smoke-windows: ${error.stack}`);
+  process.exit(1);
+});

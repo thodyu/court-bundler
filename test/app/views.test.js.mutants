@@ -1,0 +1,40 @@
+# Broken copies of the data panel's label for the running exe (build issue 237, rulings 1 and 5), for
+# test/app/views.test.js, test/app/working-screens.test.js and test/app/working-page.test.js, whose cases read the row. The
+# label is the exe's own file name, the text after the last slash or backslash of check.file, in the case it was given,
+# and with no file it stays electron.exe. Each row breaks one part, and every case named in the row must go red.
+# Run with a broken-copy runner that reads this table. The runner is not in this repository.
+MUTANT_TREE=../..
+MUTANT_CMD=(node --test --test-name-pattern={cases} test/app/views.test.js test/app/working-screens.test.js test/app/working-page.test.js)
+
+V=app/renderer/views.js
+
+LABELS="the data panel labels the row of the running exe with the exe's own file name taken after the last slash or backslash"
+CASE="the data panel shows the running exe's name in the case it was given"
+NULL='the data panel keeps the label electron.exe and the value None when the check file is null'
+UNDEFINED='the data panel keeps the label electron.exe and the value None when the check file is undefined'
+MISSING='the data panel keeps the label electron.exe and the value None when the check has no file at all'
+EMPTY='the data panel keeps the label electron.exe and the value None when the check file is empty'
+ENDS='the data panel keeps the label electron.exe when the path ends in a separator and the value is the path'
+AGREES="the data panel's label for the running exe is the name app/main/exe-pin.js reads from the same path"
+SCREENS="edge 3a (build issue 237): the data panel's row for the running exe is labelled with the exe's own file name and with no file it keeps electron.exe and None"
+PAGE="edge 3a (build issue 237): the page's data panel names the running exe by its file name in the packaged app and in a clone and keeps electron.exe and None with no file"
+
+# views.js's exeLabel, as the source holds it: fileName (the name after the last slash or backslash) of the file as text,
+# or the word electron.exe.
+E='const exeLabel = (file) => fileName(text(file)) || NO_FILE_LABEL;'
+
+# The name taken from the path (views.js, exeLabel and fileName).
+row V_WHOLE_PATH "$LABELS,$CASE,$AGREES,$SCREENS,$PAGE" $V "$E" 'const exeLabel = (file) => text(file) || NO_FILE_LABEL;'
+row V_LOWER_CASE "$LABELS,$CASE,$AGREES,$SCREENS,$PAGE" $V "$E" 'const exeLabel = (file) => fileName(text(file)).toLowerCase() || NO_FILE_LABEL;'
+row V_FIRST_PART "$LABELS,$AGREES,$SCREENS,$PAGE" $V "$E" 'const exeLabel = (file) => text(file).split(/[\\/]/)[0] || NO_FILE_LABEL;'
+
+# The fallback for each form of a check with no file (views.js, exeLabel and the row).
+row V_NO_FALLBACK "$LABELS,$NULL,$UNDEFINED,$MISSING,$EMPTY,$ENDS,$SCREENS,$PAGE" $V "$E" 'const exeLabel = (file) => fileName(text(file));'
+row V_FALLBACK_WORD "$NULL,$UNDEFINED,$MISSING,$EMPTY,$ENDS,$SCREENS,$PAGE" $V "const NO_FILE_LABEL = 'electron.exe';" "const NO_FILE_LABEL = 'exe';"
+row V_NULL_AS_TEXT "$NULL,$SCREENS,$PAGE" $V "$E" "const exeLabel = (file) => fileName(file === null ? 'null' : text(file)) || NO_FILE_LABEL;"
+row V_UNDEFINED_AS_TEXT "$UNDEFINED,$MISSING,$SCREENS" $V "$E" "const exeLabel = (file) => fileName(file === undefined ? 'undefined' : text(file)) || NO_FILE_LABEL;"
+row V_EMPTY_KEPT "$EMPTY,$SCREENS,$PAGE" $V "$E" "const exeLabel = (file) => (file === '' ? '' : fileName(text(file)) || NO_FILE_LABEL);"
+row V_SEPARATOR_NAME "$ENDS" $V "$E" 'const exeLabel = (file) => fileName(text(file).replace(/[\\/]+$/, "")) || NO_FILE_LABEL;'
+
+# The value stays the whole path (views.js, the row).
+row V_VALUE_NAME_ONLY "$LABELS,$CASE,$NULL,$SCREENS,$PAGE" $V '[exeLabel(check.file), none(check.file)]' '[exeLabel(check.file), none(exeLabel(check.file))]'

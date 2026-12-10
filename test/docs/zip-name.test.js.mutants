@@ -1,0 +1,38 @@
+# Broken copies of the checks in test/docs/zip-name.test.js (build issue 207, ruling 1). Each row writes the release zip's
+# name wrongly in one user-facing document, or breaks the dot rule in release.yml or the check's own reading, and the case
+# that holds that place must go red.
+# Run with a broken-copy runner that reads this table. The runner is not in this repository.
+MUTANT_TREE=../..
+MUTANT_CMD=(node --test --test-name-pattern={cases} test/docs/zip-name.test.js)
+
+T=test/docs/zip-name.test.js
+
+DOT='release.yml publishes the zip under the name the build gives it with each space turned into a dot'
+NONE='no user-facing document names the release zip other than as release.yml publishes it'
+FINDS='the check finds a spaced name and a half-dotted name and a hyphenated name and a wrapped name and a name with a placeholder and lets the published name through'
+READS='the user-facing documents the check reads include the README and the security policy and the building guide and the release notes'
+
+row README_SPACED "$NONE" README.md 'You download one file, `Court.Bundler.0.1.0.Windows.zip`,' 'You download one file, `Court Bundler 0.1.0 Windows.zip`,'
+row SECURITY_SPACED "$NONE" SECURITY.md 'for example `Court.Bundler.0.1.0.Windows.zip`' 'for example `Court Bundler 0.1.0 Windows.zip`'
+row BUILDING_HALF "$NONE" docs/building.md 'the release holds `Court.Bundler.<version>.Windows.zip`' 'the release holds `Court Bundler.<version>.Windows.zip`'
+row README_HYPHEN "$NONE" README.md 'Its files include `Court.Bundler.0.1.0.Windows.zip` and' 'Its files include `Court-Bundler-0.1.0-Windows.zip` and'
+row README_WRAPPED "$NONE" README.md 'Its files include `Court.Bundler.0.1.0.Windows.zip` and' $'Its files include Court Bundler 0.1.0\nWindows.zip and'
+row SECURITY_WRAPPED "$NONE" SECURITY.md 'for example `Court.Bundler.0.1.0.Windows.zip`' $'for example Court Bundler\n0.1.0 Windows.zip'
+row SEP1_HYPHEN "$FINDS" $T 'Court[\s.-]+Bundler' 'Court[\s.]+Bundler'
+row SEP2_HYPHEN "$FINDS" $T 'Bundler[\s.-]+(' 'Bundler[\s.]+('
+row SEP3_HYPHEN "$FINDS" $T ')[\s.-]+Windows' ')[\s.]+Windows'
+row SEP4_HYPHEN "$FINDS" $T 'Windows[\s.-]+zip' 'Windows[\s.]+zip'
+row SEP1_BREAK "$FINDS" $T 'Court[\s.-]+Bundler' 'Court[ .-]+Bundler'
+row SEP2_BREAK "$FINDS" $T 'Bundler[\s.-]+(' 'Bundler[ .-]+('
+row SEP3_BREAK "$FINDS" $T ')[\s.-]+Windows' ')[ .-]+Windows'
+row SEP4_BREAK "$FINDS" $T 'Windows[\s.-]+zip' 'Windows[ .-]+zip'
+row PLUS1 "$FINDS" $T 'Court[\s.-]+Bundler' 'Court[\s.-]Bundler'
+row PLUS2 "$FINDS" $T 'Bundler[\s.-]+(' 'Bundler[\s.-]('
+row PLUS3 "$FINDS" $T ')[\s.-]+Windows' ')[\s.-]Windows'
+row PLUS4 "$FINDS" $T 'Windows[\s.-]+zip' 'Windows[\s.-]zip'
+row YML_RULE "$DOT" .github/workflows/release.yml 'asset="${asset// /.}"' 'asset="${asset// /_}"'
+row NAME_CASE "$FINDS" $T '[\s.-]+zip/gi' '[\s.-]+zip/g'
+row NAME_VERSION "$FINDS" $T '(\S+?)' '(\d+\.\d+\.\d+)'
+row COMPARE "$FINDS,$NONE" $T 'm[0] !== publishedZipName(m[1])' 'm[0] === publishedZipName(m[1])'
+row NO_BUILDING "$READS" $T "list.push('docs/building.md');" ''
+row NO_NOTES "$READS" $T 'for (const f of fs.readdirSync(path.join(root, '"'"'docs/release-notes'"'"'))) list.push(`docs/release-notes/${f}`);' ''

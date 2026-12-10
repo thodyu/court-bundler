@@ -1,0 +1,33 @@
+#!/usr/bin/env node
+'use strict';
+
+// Writes the app's two icon files from the logo (build issue 206, rulings 3 and 9, and build issue 234, rulings 8
+// and 9). app/main/court-bundler.ico has frames of 16, 20 and 24 px drawn from docs/logo/mark-16.svg, mark-20.svg and
+// mark-24.svg, and frames of 32, 48, 64 and 256 px drawn from docs/logo/icon.svg. app/main/court-bundler-dark.ico, for
+// a dark title bar, has the same frames drawn from the drawing beside each of those, named with -dark, in which white
+// and ink are exchanged. Both are drawn by tools/lib/svg.js and tools/lib/icon.js, with no package and no system
+// tool. Run it after a change to any of the eight SVGs, and commit both files with it. test/tools/icon.test.js fails
+// when a frame of a committed file is not what its SVG draws, or when a frame of the dark file is not the light
+// file's with its colours exchanged.
+//
+// Usage: node tools/build-icon
+//
+// Exit 0 when both files are written, 1 when an SVG holds what the drawing does not read, 2 on a usage error.
+
+const { IconError, writeIcons } = require('./lib/icon');
+const { SvgError } = require('./lib/svg');
+
+const args = process.argv.slice(2);
+if (args.length) {
+  console.error(`build-icon: takes no arguments, and was given ${args.join(' ')}`);
+  console.error('usage: node tools/build-icon');
+  process.exit(2);
+}
+
+try {
+  for (const line of writeIcons()) console.log(line);
+} catch (error) {
+  if (!(error instanceof SvgError || error instanceof IconError)) throw error;
+  console.error(`build-icon: ${error.message}`);
+  process.exit(1);
+}

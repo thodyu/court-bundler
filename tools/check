@@ -1,0 +1,337 @@
+#!/usr/bin/env node
+'use strict';
+
+// Runs node --check over every .js, .mjs and .cjs file under engine/ and app/, tracked or untracked
+// and not ignored by git. It also reads the lines the change adds, those of `git diff <base>` against
+// the working tree (staged and unstaged edits both count) and every line of an untracked file that git
+// does not ignore. A syntax failure prints the file and Node's own first error line.
+//
+// Prose rules for the lines a change adds. A hit prints path:line: and its kind.
+//   An em dash, an en dash or a control character other than tab, line feed and carriage return
+//   (U+0001 to U+0008, U+000B, U+000C, U+000E to U+001F and U+007F) is a hit on any added line.
+//   A semicolon is a hit only on an added line of a file whose name ends in .md (any case), and only
+//   outside code. The code is worked out over the whole file, not over the added lines alone:
+//     A fenced block. A line whose first non-blank characters are three or more backticks or three or
+//     more tildes opens it, with any text after them. A line of the same character, at least as long
+//     and followed by blanks only, closes it. A fence is code also inside a list. A fence that never
+//     closes runs to the end of its file only, and warns on stderr.
+//     An inline code span: a run of n backticks up to the next run of exactly n backticks on the same
+//     line. A backtick run with no closing run on its line is plain text.
+//   An indented block with no fence is not code, since list items are indented.
+//   An HTML entity is no hit: an ampersand, then a name, or a number sign with digits, or a number sign
+//   with an x and hex digits, then a semicolon.
+//   A heading (an ATX heading, one to six hashes then a space or the end of the line, up to three spaces
+//   in) outside a fenced block of a .md file is a hit when the line before it is not blank (the first
+//   line of a file has none) or the line after it is not blank. Every heading of every .md file the
+//   change adds lines to or deletes lines from is read, not only a heading on an added line, so an old
+//   fault in a file the change touches is a hit too. A setext heading, a heading in a block quote or
+//   list item are not told apart, and a hash line in front matter, in an HTML comment or in an HTML
+//   block is read as a heading.
+//   Files under the `fixtures/` folder at the repository root, and files that hold a NUL byte anywhere,
+//   are not read. git is told to read every file as text, so no attribute can hide a file. A .md link
+//   that is not a file has no text to read, so its semicolons and headings are not checked, and stderr says so.
+//
+// Usage: node tools/check [--base <ref>]
+//
+// --base  the commit the change is measured from. With none it is `git merge-base HEAD origin/main`.
+// Exit 0 when all is well, 1 on a syntax failure or a prose hit, 2 on a usage error or a base that does
+// not resolve.
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+
+const SYNTAX_FOLDERS = ['engine', 'app'];
+const SYNTAX_EXTENSIONS = new Set(['.js', '.mjs', '.cjs']);
+const UNREAD_FOLDER = 'fixtures/';
+
+const DASH = /[\u{2013}\u{2014}]/u;
+const CONTROL = /[\u0001-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
+const TWO_SENTENCES_ADVICE = 'Write two sentences, or use a comma.';
+const CONTROL_ADVICE = 'Remove it, a lost backslash often leaves one.';
+const BLANK_LINE_ADVICE = 'Add a blank line.';
+// An ATX heading: one to six hashes, up to three spaces of indent, then a space or the end of the line.
+const HEADING = /^ {0,3}#{1,6}(?:[ \t]|$)/;
+const BLANK = /^[ \t]*$/;
+
+function usage(message) {
+  console.error(`check: ${message}`);
+  process.exit(2);
+}
+
+function git(args, options = {}) {
+  const result = spawnSync('git', args, { encoding: 'utf8', maxBuffer: 1 << 30, ...options });
+  if (result.error) usage(`cannot run git: ${result.error.message}`);
+  return result;
+}
+
+function parseArgs(argv) {
+  let base;
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === '--base') {
+      base = argv[++i];
+      if (!base) usage('--base needs a ref');
+    } else {
+      usage(`unknown argument ${argv[i]}, usage: check [--base <ref>]`);
+    }
+  }
+  return base;
+}
+
+function repoRoot() {
+  const result = git(['rev-parse', '--show-toplevel']);
+  if (result.status !== 0) usage('not inside a git repository');
+  return result.stdout.trim();
+}
+
+// The commit the change is measured from, as a full SHA.
+function resolveBase(base) {
+  if (base) {
+    const result = git(['rev-parse', '--verify', '--quiet', `${base}^{commit}`]);
+    if (result.status !== 0) usage(`the base ${base} does not name a commit`);
+    return result.stdout.trim();
+  }
+  const result = git(['merge-base', 'HEAD', 'origin/main']);
+  if (result.status !== 0) usage('no merge-base of HEAD with origin/main, name a base with --base <ref>');
+  return result.stdout.trim();
+}
+
+// The paths git lists with this command, relative to the repository root.
+function listPaths(args) {
+  const result = git(args);
+  if (result.status !== 0) usage(`git ${args.join(' ')} failed: ${result.stderr.trim()}`);
+  return result.stdout.split('\0').filter(Boolean);
+}
+
+// A path from a diff header, with the quoting git adds around an unusual name undone.
+function unquote(name) {
+  if (!name.startsWith('"')) return name;
+  const bytes = [];
+  const body = name.slice(1, -1);
+  const escapes = { n: 10, t: 9, r: 13, a: 7, b: 8, f: 12, v: 11, '"': 34, '\\': 92 };
+  for (let i = 0; i < body.length; i++) {
+    if (body[i] !== '\\') {
+      bytes.push(...Buffer.from(body[i]));
+    } else if (/[0-7]/.test(body[i + 1])) {
+      bytes.push(parseInt(body.slice(i + 1, i + 4), 8));
+      i += 3;
+    } else {
+      bytes.push(escapes[body[i + 1]] ?? body.charCodeAt(i + 1));
+      i += 1;
+    }
+  }
+  return Buffer.from(bytes).toString('utf8');
+}
+
+// The lines the diff adds, as a map of path to { line, text } entries, and the paths of the files it adds
+// lines to or deletes lines from. A deleted file has no `+++` path to name and a renamed file adds only
+// the lines it changed, so neither adds a line of its own.
+function addedByDiff(base) {
+  // --text reads every file as text, so a .gitattributes line (-diff, binary) cannot hide a file's lines.
+  const args = ['diff', '--no-color', '--no-ext-diff', '--no-textconv', '--text', '--unified=0', '--find-renames',
+    '--src-prefix=a/', '--dst-prefix=b/', base, '--'];
+  const result = git(args);
+  if (result.status !== 0) usage(`git diff failed: ${result.stderr.trim()}`);
+  const added = new Map();
+  const touched = new Set();
+  let file;
+  let inHunk = false;
+  let line = 0;
+  for (const raw of result.stdout.split('\n')) {
+    if (raw.startsWith('diff --git ')) {
+      file = undefined;
+      inHunk = false;
+    } else if (!inHunk && raw.startsWith('+++ ')) {
+      const name = unquote(raw.slice(4).replace(/\t$/, ''));
+      file = name === '/dev/null' ? undefined : name.slice(2);
+    } else if (raw.startsWith('@@ ')) {
+      inHunk = true;
+      line = Number(/\+(\d+)/.exec(raw)[1]);
+      if (file) touched.add(file);
+    } else if (inHunk && file && raw.startsWith('+')) {
+      if (!added.has(file)) added.set(file, []);
+      added.get(file).push({ line: line++, text: raw.slice(1) });
+    }
+  }
+  // A NUL byte anywhere in the file as it is on disk marks it binary, whatever the changed lines hold.
+  for (const name of touched) {
+    if (fs.lstatSync(name, { throwIfNoEntry: false })?.isFile() && fs.readFileSync(name).includes(0)) {
+      console.error(`check: ${name}: not read, it holds a NUL byte`);
+      added.delete(name);
+      touched.delete(name);
+    }
+  }
+  return { added, touched };
+}
+
+// Map of path to every line of an untracked file that git does not ignore.
+function addedByUntracked() {
+  const added = new Map();
+  for (const file of listPaths(['ls-files', '-z', '--others', '--exclude-standard'])) {
+    // git lists an untracked folder that is a repository of its own, and a link, by name.
+    if (!fs.lstatSync(file).isFile()) {
+      console.error(`check: ${file}: not read, it is not a file`);
+      continue;
+    }
+    const bytes = fs.readFileSync(file);
+    if (bytes.includes(0)) {
+      console.error(`check: ${file}: not read, it holds a NUL byte`);
+      continue;
+    }
+    const lines = bytes.toString('utf8').split('\n');
+    if (lines[lines.length - 1] === '') lines.pop();
+    if (lines.length > 0) added.set(file, lines.map((text, i) => ({ line: i + 1, text })));
+  }
+  return added;
+}
+
+// { added, files }: the added lines by path, and the sorted paths of every file the change adds lines to or
+// deletes lines from.
+function addedLines(base) {
+  const { added, touched } = addedByDiff(base);
+  for (const [file, lines] of addedByUntracked()) added.set(file, lines);
+  for (const file of [...added.keys(), ...touched]) {
+    if (file.startsWith(UNREAD_FOLDER)) {
+      added.delete(file);
+      touched.delete(file);
+    }
+  }
+  const files = [...new Set([...added.keys(), ...touched])].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  return { added, files };
+}
+
+// The text of s with its inline code spans cut out, a space left in the place of each.
+function withoutSpans(s) {
+  let out = '';
+  for (;;) {
+    const open = /`+/.exec(s);
+    if (!open) return out + s;
+    const length = open[0].length;
+    out += `${s.slice(0, open.index)} `;
+    const rest = s.slice(open.index + length);
+    const runs = /`+/g;
+    let close;
+    for (let run = runs.exec(rest); run && !close; run = runs.exec(rest)) if (run[0].length === length) close = run;
+    s = close ? rest.slice(close.index + length) : rest;
+  }
+}
+
+function hasSemicolonInProse(line) {
+  if (!line.includes(';')) return false;
+  const text = withoutSpans(line)
+    .replace(/&[A-Za-z][A-Za-z0-9]*;/g, '')
+    .replace(/&#[0-9]+;/g, '')
+    .replace(/&#[xX][0-9A-Fa-f]+;/g, '');
+  return text.includes(';');
+}
+
+// The length of the run of c that starts at the first non-blank character of line, and where it ends.
+function fenceRun(line, c) {
+  const start = /^[ \t]*/.exec(line)[0].length;
+  let end = start;
+  while (line[end] === c) end++;
+  return { length: end - start, end };
+}
+
+// What a Markdown file holds, read over the whole file.
+// `found` is the set of numbers of the lines that hold a semicolon outside code. `headingFaults` maps the
+// number of each heading line outside a fenced block to the sides ('before', 'after') that lack a blank line.
+// An unclosed fence is named in `unclosed`.
+function readMarkdown(file) {
+  const lines = fs.readFileSync(file, 'utf8').replace(/^\u{feff}/u, '').split('\n').map((raw) => raw.replace(/\r$/, ''));
+  const found = new Set();
+  const headings = [];
+  let fence = '';
+  let fenceLength = 0;
+  let opened = 0;
+  lines.forEach((line, i) => {
+    if (fence) {
+      const run = fenceRun(line, fence);
+      if (run.length >= fenceLength && /^[ \t]*$/.test(line.slice(run.end))) fence = '';
+      return;
+    }
+    const first = line.trimStart()[0];
+    if ((first === '`' || first === '~') && fenceRun(line, first).length >= 3) {
+      fence = first;
+      fenceLength = fenceRun(line, first).length;
+      opened = i + 1;
+    } else {
+      if (HEADING.test(line)) headings.push(i + 1);
+      if (hasSemicolonInProse(line)) found.add(i + 1);
+    }
+  });
+  const headingFaults = new Map();
+  for (const n of headings) {
+    const sides = [];
+    if (n > 1 && !BLANK.test(lines[n - 2])) sides.push('before');
+    if (n < lines.length && !BLANK.test(lines[n])) sides.push('after');
+    if (sides.length > 0) headingFaults.set(n, sides);
+  }
+  return { found, headingFaults, unclosed: fence ? opened : undefined };
+}
+
+// The prose hits among the added lines, and the heading hits among all the lines of each .md file the change
+// touches, as 'path:line: kind. advice' strings in file and line order.
+function proseHits(added, files) {
+  const hits = [];
+  for (const file of files) {
+    const isMarkdown = /\.md$/i.test(file);
+    // A link, or anything else that is not a file, has no text of its own to read as Markdown.
+    const readable = isMarkdown && fs.lstatSync(file, { throwIfNoEntry: false })?.isFile();
+    if (isMarkdown && !readable) console.error(`check: ${file}: headings and semicolons not checked, it is not a file`);
+    const markdown = readable ? readMarkdown(file) : undefined;
+    if (markdown?.unclosed) {
+      console.error(`check: ${file}:${markdown.unclosed}: fence is never closed, the rest of the file is read as code`);
+    }
+    const found = [];
+    for (const { line, text } of added.get(file) ?? []) {
+      if (DASH.test(text)) found.push({ line, text: `em or en dash. ${TWO_SENTENCES_ADVICE}` });
+      for (const c of new Set(text.match(CONTROL))) {
+        const code = `U+${c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}`;
+        found.push({ line, text: `control character ${code}. ${CONTROL_ADVICE}` });
+      }
+      if (markdown?.found.has(line)) found.push({ line, text: `semicolon. ${TWO_SENTENCES_ADVICE}` });
+    }
+    for (const [line, sides] of markdown?.headingFaults ?? []) {
+      for (const side of sides) found.push({ line, text: `heading without a blank line ${side} it. ${BLANK_LINE_ADVICE}` });
+    }
+    // The sort is stable, so within a line the dash, the control codes, the semicolon and the heading keep their order.
+    for (const { line, text } of found.sort((a, b) => a.line - b.line)) hits.push(`${file}:${line}: ${text}`);
+  }
+  return hits;
+}
+
+// The syntax failures, one per file, as { file, line, message }.
+function syntaxFailures(files) {
+  const failures = [];
+  for (const file of files) {
+    const result = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
+    if (result.status === 0) continue;
+    const lines = result.stderr.split(/\r?\n/).filter(Boolean);
+    const located = /:(\d+)$/.exec(lines[0] ?? '');
+    const message = lines.find((l) => /^\w*Error\b/.test(l)) ?? lines[0] ?? `node --check exited ${result.status}`;
+    failures.push({ file, line: located ? located[1] : undefined, message });
+  }
+  return failures;
+}
+
+function syntaxFiles() {
+  const listed = listPaths(['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', ...SYNTAX_FOLDERS]);
+  const files = listed.filter((f) => SYNTAX_EXTENSIONS.has(path.extname(f)) && fs.existsSync(f));
+  return [...new Set(files)];
+}
+
+const requested = parseArgs(process.argv.slice(2));
+process.chdir(repoRoot());
+const base = resolveBase(requested);
+
+const files = syntaxFiles();
+const failures = syntaxFailures(files);
+const { added, files: touched } = addedLines(base);
+const hits = proseHits(added, touched);
+for (const f of failures) console.log(`${f.file}${f.line ? `:${f.line}` : ''}: ${f.message}`);
+for (const hit of hits) console.log(hit);
+if (failures.length > 0 || hits.length > 0) process.exit(1);
+
+const count = [...added.values()].reduce((sum, lines) => sum + lines.length, 0);
+console.log(`ok: ${files.length} files pass node --check, ${count} added lines in ${added.size} files pass the prose check`);

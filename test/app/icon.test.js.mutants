@@ -1,0 +1,35 @@
+# Broken copies of the checks in test/app/icon.test.js (build issue 234, ruling 8): which of the app's two icon files a
+# window carries, and how a window follows the theme. Each row breaks one guard of app/main/icon.js, and the test named in
+# the row must go red. The cases on the app window (test/app/shell.test.js) and the PDF window (test/app/pdf-window.test.js)
+# that a window destroyed for its settings follows the theme no longer are run here too, since the same guard holds them.
+# Run with a broken-copy runner that reads this table. The runner is not in this repository.
+MUTANT_TREE=../..
+MUTANT_CMD=(node --test --test-name-pattern={cases} test/app/icon.test.js test/app/shell.test.js test/app/pdf-window.test.js)
+
+I=app/main/icon.js
+
+FOR='the icon is the dark file when Windows asks for dark colours and the light file otherwise'
+GIVEN='a window is given the icon file of the theme each time the theme changes'
+CLOSED='a window that has closed is given no icon file and the theme no longer holds it'
+DESTROYED='a window that is destroyed and has not yet said so is given no icon file'
+APP_GONE='an app window destroyed for its settings is no longer given an icon file'
+PDF_GONE='a PDF window destroyed for its settings is no longer given an icon file'
+
+# Which file.
+row I_SWAPPED "$FOR,$GIVEN" $I '(nativeTheme.shouldUseDarkColors ? ICON_DARK : ICON)' '(nativeTheme.shouldUseDarkColors ? ICON : ICON_DARK)'
+row I_NEVER_DARK "$FOR,$GIVEN" $I '(nativeTheme.shouldUseDarkColors ? ICON_DARK : ICON)' '(ICON)'
+row I_NOT_LIGHT "$FOR" $I '(nativeTheme.shouldUseDarkColors ? ICON_DARK : ICON)' '(nativeTheme.shouldUseDarkColors === false ? ICON : ICON_DARK)'
+row I_SAME_FILE "$FOR" $I "const ICON_DARK = path.join(__dirname, 'court-bundler-dark.ico');" 'const ICON_DARK = ICON;'
+
+# Following the theme.
+row I_DEAF "$GIVEN" $I "  nativeTheme.on('updated', give);
+" ''
+row I_ONCE "$GIVEN" $I "nativeTheme.on('updated', give);" "nativeTheme.once('updated', give);"
+row I_FIXED "$GIVEN" $I 'win.setIcon(iconFor(nativeTheme));' 'win.setIcon(ICON_DARK);'
+row I_AT_ONCE "$GIVEN" $I "  nativeTheme.on('updated', give);" "  nativeTheme.on('updated', give);
+  give();"
+row I_HELD "$CLOSED,$APP_GONE,$PDF_GONE" $I "  win.once('closed', () => nativeTheme.removeListener('updated', give));
+" ''
+row I_ALL_GONE "$CLOSED" $I "nativeTheme.removeListener('updated', give)" "nativeTheme.removeAllListeners('updated')"
+row I_STAYS "$CLOSED" $I "win.once('closed', () =>" "win.on('closed', () =>"
+row I_DESTROYED "$DESTROYED" $I 'if (!win.isDestroyed()) win.setIcon(' 'win.setIcon('
