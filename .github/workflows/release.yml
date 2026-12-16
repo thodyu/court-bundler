@@ -5,11 +5,14 @@
 #   build    on a tag push, begins with two refusals, each an error of one line: the repository is
 #            not public, or the tag is not v and the version of package.json, so that no release is
 #            made without its attestation or under the wrong tag. Then it fetches the pinned Electron release, checks
-#            its zip against SHASUMS256.txt and the committed tools/electron-pin.json, resets the
-#            demo, runs tools/build-portable and keeps the zip and its SHA256SUMS.txt as the
-#            artefact release-zip. A manual run is not refused for either reason.
+#            its zip against SHASUMS256.txt and the committed tools/electron-pin.json, runs
+#            tools/build-portable and keeps the zip and its SHA256SUMS.txt as the artefact
+#            release-zip. The zip holds the app, Electron and its licence files only, and no demo
+#            (build issue 251). A manual run is not refused for either reason.
 #   smoke    fetches that artefact, checks the zip against its SHA256SUMS.txt, extracts it outside the
-#            checkout and runs tools/smoke-windows on the extracted Court Bundler.exe, as
+#            checkout, makes a demo matter outside the zip and the checkout with tools/demo-reset
+#            (which needs Poppler, installed in this job and nowhere else) and runs
+#            tools/smoke-windows on the extracted Court Bundler.exe with that matter, as
 #            windows-smoke.yml does. The zip it tests is the zip that is published.
 #   attest   attests the zip's build provenance. The step runs only on a push of a tag in a public
 #            repository, since GitHub offers artifact attestation on a private repository under
@@ -29,8 +32,9 @@
 # action is used, only five first-party actions.
 #
 # Every action is pinned by the full commit SHA of a release published at least 14 days before it
-# was chosen, with the version in a comment. Poppler, which tools/demo-reset needs for state-agreed,
-# is a pinned release download, checked against the sha256 that GitHub lists for the file.
+# was chosen, with the version in a comment. Poppler, which tools/demo-reset needs for state-agreed in
+# the smoke job's matter, is a pinned release download, checked against the sha256 that GitHub lists
+# for the file. The zip does not hold it, since the build copies only the app's own list of files.
 
 name: release
 
@@ -50,10 +54,6 @@ jobs:
     defaults:
       run:
         shell: pwsh
-    env:
-      POPPLER_VERSION: "25.07.0-0"
-      # sha256 of Release-25.07.0-0.zip, from the digest on the release's asset.
-      POPPLER_SHA256: "435e6265738470b7ae6498b8a298a4025bacb9349656207ef54d0f069687ce57"
     steps:
       # The attest step below runs only in a public repository, so a tag push in any other is refused
       # here and not skipped in silence. Each refusal prints one ::error:: line and exits 1, which is
@@ -85,18 +85,6 @@ jobs:
       - name: Install from the lockfile
         run: npm ci --ignore-scripts --omit=optional
 
-      - name: Install Poppler for the demo's reset
-        run: |
-          $zip = Join-Path $env:RUNNER_TEMP 'poppler.zip'
-          Invoke-WebRequest -MaximumRetryCount 3 -RetryIntervalSec 5 -Uri "https://github.com/oschwartz10612/poppler-windows/releases/download/v$env:POPPLER_VERSION/Release-$env:POPPLER_VERSION.zip" -OutFile $zip
-          $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLowerInvariant()
-          if ($actual -ne $env:POPPLER_SHA256) { throw "Poppler's zip has SHA-256 $actual, and the workflow names $env:POPPLER_SHA256" }
-          $dir = Join-Path $env:RUNNER_TEMP 'poppler'
-          Expand-Archive -LiteralPath $zip -DestinationPath $dir
-          $bin = (Get-ChildItem -LiteralPath $dir -Recurse -Filter pdftoppm.exe | Select-Object -First 1).DirectoryName
-          if (-not $bin) { throw "Poppler's zip holds no pdftoppm.exe" }
-          Add-Content -Encoding utf8 -LiteralPath $env:GITHUB_PATH -Value $bin
-
       - name: Read the pinned Electron version
         run: |
           $pin = Get-Content -Raw -LiteralPath tools/electron-pin.json | ConvertFrom-Json
@@ -123,17 +111,14 @@ jobs:
             if ($found.$field -ne $pinned.$field) { throw "tools/electron-pin.json names $field $($pinned.$field), and the checked zip has $($found.$field)" }
           }
 
-      - name: Reset the demo
-        run: node tools/demo-reset "$env:RUNNER_TEMP\demo\matter"
-
-      # A SignPath step goes here, between the reset and the zip, once tools/build-portable can stop
+      # A SignPath step goes here, before the zip, once tools/build-portable can stop
       # before it zips. Today it renames electron.exe to Court Bundler.exe, writes the app's icon into
-      # it, adds the app and the demo, zips and writes SHA256SUMS.txt in one command, so there is no
+      # it, adds the app, zips and writes SHA256SUMS.txt in one command, so there is no
       # Court Bundler.exe to sign before the zip is made. A signed exe would also not have the
       # courtBundlerExeSha256 that tools/electron-pin.json holds, which the app's check, the smoke test
       # and tools/net-watch.ps1 hold Court Bundler.exe to. The ticket that adds signing settles that.
       - name: Build the zip
-        run: node tools/build-portable "$env:RUNNER_TEMP\electron" "$env:RUNNER_TEMP\demo" "$env:RUNNER_TEMP\dist"
+        run: node tools/build-portable "$env:RUNNER_TEMP\electron" "$env:RUNNER_TEMP\dist"
 
       - name: Keep the zip and its SHA256SUMS.txt
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -151,6 +136,10 @@ jobs:
     defaults:
       run:
         shell: pwsh
+    env:
+      POPPLER_VERSION: "25.07.0-0"
+      # sha256 of Release-25.07.0-0.zip, from the digest on the release's asset.
+      POPPLER_SHA256: "435e6265738470b7ae6498b8a298a4025bacb9349656207ef54d0f069687ce57"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -159,6 +148,9 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 24
+
+      - name: Install from the lockfile
+        run: npm ci --ignore-scripts --omit=optional
 
       - name: Fetch the zip the build made
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -181,8 +173,23 @@ jobs:
       - name: Extract the zip into a folder outside the checkout
         run: Expand-Archive -LiteralPath $env:ZIP -DestinationPath (Join-Path $env:RUNNER_TEMP 'unzipped')
 
+      - name: Install Poppler for the matter's reset
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'poppler.zip'
+          Invoke-WebRequest -MaximumRetryCount 3 -RetryIntervalSec 5 -Uri "https://github.com/oschwartz10612/poppler-windows/releases/download/v$env:POPPLER_VERSION/Release-$env:POPPLER_VERSION.zip" -OutFile $zip
+          $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLowerInvariant()
+          if ($actual -ne $env:POPPLER_SHA256) { throw "Poppler's zip has SHA-256 $actual, and the workflow names $env:POPPLER_SHA256" }
+          $dir = Join-Path $env:RUNNER_TEMP 'poppler'
+          Expand-Archive -LiteralPath $zip -DestinationPath $dir
+          $bin = (Get-ChildItem -LiteralPath $dir -Recurse -Filter pdftoppm.exe | Select-Object -First 1).DirectoryName
+          if (-not $bin) { throw "Poppler's zip holds no pdftoppm.exe" }
+          Add-Content -Encoding utf8 -LiteralPath $env:GITHUB_PATH -Value $bin
+
+      - name: Make the matter outside the zip
+        run: node tools/demo-reset "$env:RUNNER_TEMP\smoke-root\matter"
+
       - name: Run the app under net-watch and drive it
-        run: node tools/smoke-windows --exe "$env:RUNNER_TEMP\unzipped\Court Bundler.exe" --out "$env:RUNNER_TEMP\smoke"
+        run: node tools/smoke-windows --exe "$env:RUNNER_TEMP\unzipped\Court Bundler.exe" --out "$env:RUNNER_TEMP\smoke" --matter "$env:RUNNER_TEMP\smoke-root\matter"
 
       - name: Keep the screenshots and net-watch's summary
         if: ${{ always() }}

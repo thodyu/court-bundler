@@ -13,7 +13,9 @@
 // 12 and 13). That a refusal prints one line and fails the job is shown by a run on GitHub, not here.
 //
 // The steps that the smoke job and the build job share with windows-smoke.yml are compared with that
-// workflow's own, line by line, so each is held in one form. Each check is a function of the file's
+// workflow's own, line by line, so each is held in one form. The zip holds no demo (build issue 251): the build job
+// installs no Poppler and resets no demo, and the smoke job makes the matter it opens outside the zip, with the
+// Poppler that tools/demo-reset needs, as windows-smoke.yml does. Each check is a function of the file's
 // text, and each guard in the BROKEN table has a test that gives its check a copy of the text with
 // that one guard broken. A guard that is not in the table, or is broken in a way the table does not
 // try, is not shown to fail. This test holds no allow-list of every line, as the smoke workflow's
@@ -215,8 +217,8 @@ function gateProblems(t) {
 // The names of a job's steps, in order. A step that is not named here, or is missing, or is moved, is a
 // problem, so a new step in a job is a change to this table.
 const STEPS = {
-  build: [REFUSE_PRIVATE, 'actions/checkout', REFUSE_TAG, 'actions/setup-node', 'Install from the lockfile', "Install Poppler for the demo's reset", 'Read the pinned Electron version', 'Fetch Electron and its checksums', "Check Electron's zip against SHASUMS256.txt and the pin", 'Reset the demo', 'Build the zip', 'Keep the zip and its SHA256SUMS.txt'],
-  smoke: ['actions/checkout', 'actions/setup-node', 'Fetch the zip the build made', 'Check the zip against its SHA256SUMS.txt', 'Extract the zip into a folder outside the checkout', 'Run the app under net-watch and drive it', "Keep the screenshots and net-watch's summary"],
+  build: [REFUSE_PRIVATE, 'actions/checkout', REFUSE_TAG, 'actions/setup-node', 'Install from the lockfile', 'Read the pinned Electron version', 'Fetch Electron and its checksums', "Check Electron's zip against SHASUMS256.txt and the pin", 'Build the zip', 'Keep the zip and its SHA256SUMS.txt'],
+  smoke: ['actions/checkout', 'actions/setup-node', 'Install from the lockfile', 'Fetch the zip the build made', 'Check the zip against its SHA256SUMS.txt', 'Extract the zip into a folder outside the checkout', "Install Poppler for the matter's reset", 'Make the matter outside the zip', 'Run the app under net-watch and drive it', "Keep the screenshots and net-watch's summary"],
   attest: ['Fetch the zip the build made', "Attest the zip's build provenance"],
   publish: ['actions/checkout', 'Fetch the zip the build made', 'Name the files as GitHub keeps them, and write SHA256SUMS.txt', 'Publish the release with gh'],
 };
@@ -233,8 +235,9 @@ function stepListProblems(t) {
 // The steps the build and smoke jobs take from windows-smoke.yml, and which of its steps each is, held
 // to the same lines as there, so that a step the two workflows share is one text.
 const SHARED = [
-  ['build', 'actions/checkout'], ['build', 'actions/setup-node'], ['build', 'Install from the lockfile'], ['build', "Install Poppler for the demo's reset"], ['build', 'Fetch Electron and its checksums'], ['build', 'Reset the demo'],
-  ['smoke', 'actions/checkout'], ['smoke', 'actions/setup-node'], ['smoke', 'Check the zip against its SHA256SUMS.txt'], ['smoke', 'Extract the zip into a folder outside the checkout'], ['smoke', 'Run the app under net-watch and drive it'],
+  ['build', 'actions/checkout'], ['build', 'actions/setup-node'], ['build', 'Install from the lockfile'], ['build', 'Fetch Electron and its checksums'],
+  ['smoke', 'actions/checkout'], ['smoke', 'actions/setup-node'], ['smoke', 'Install from the lockfile'], ['smoke', 'Check the zip against its SHA256SUMS.txt'], ['smoke', 'Extract the zip into a folder outside the checkout'],
+  ['smoke', "Install Poppler for the matter's reset"], ['smoke', 'Make the matter outside the zip'], ['smoke', 'Run the app under net-watch and drive it'],
 ];
 function sharedProblems(t) {
   const out = [];
@@ -246,10 +249,11 @@ function sharedProblems(t) {
     else if (!mine) out.push(`the ${jobName} job has no step ${stepName}`);
     else if (json(mine.lines) !== json(theirs.lines)) out.push(`the ${jobName} job's step ${stepName} is not the line-for-line text of windows-smoke.yml's`);
   }
-  // The job's own env holds Poppler's version and hash, as the smoke job's does.
+  // The smoke job's own env holds Poppler's version and hash, as windows-smoke.yml's does. The build job has no env, since
+  // it installs no Poppler.
   const env = (job) => (job ? (jobBlock(job, 'env') ?? []).filter((l) => !l.startsWith('#')) : null);
   const wanted = env(smoke).filter((l) => l.startsWith('POPPLER'));
-  if (wanted.length !== 2 || json(env(jobNamed(t, 'build'))) !== json(wanted)) out.push(`the build job's env is ${json(env(jobNamed(t, 'build')))}, and should be windows-smoke.yml's two Poppler lines ${json(wanted)}`);
+  if (wanted.length !== 2 || json(env(jobNamed(t, 'smoke'))) !== json(wanted)) out.push(`the smoke job's env is ${json(env(jobNamed(t, 'smoke')))}, and should be windows-smoke.yml's two Poppler lines ${json(wanted)}`);
   return out;
 }
 
@@ -274,14 +278,19 @@ function buildProblems(t) {
   const fields = /^foreach \(\$field in ([^)]*)\) \{$/.exec((check.lines.map((l) => l.trim()).find((l) => l.startsWith('foreach ($field in')) ?? ''));
   if (!fields || json(fields[1].split(',').map((s) => s.trim())) !== json(["'version'", "'zipName'", "'zipSha256'", "'electronExeSha256'", "'iconSha256'", "'courtBundlerExeSha256'"])) out.push("it no longer compares the zip's version, name and two hashes, the icon's hash and the hash of Court Bundler.exe with the committed pin");
   if (!has(check, 'if ($found.$field -ne $pinned.$field) { throw "tools/electron-pin.json names $field $($pinned.$field), and the checked zip has $($found.$field)" }')) out.push('it no longer stops when the zip differs from the committed pin');
-  if (!has(step('Build the zip'), 'run: node tools/build-portable "$env:RUNNER_TEMP\\electron" "$env:RUNNER_TEMP\\demo" "$env:RUNNER_TEMP\\dist"')) out.push('it no longer builds with tools/build-portable on the Electron folder and the demo root, into a dist folder');
+  if (!has(step('Build the zip'), 'run: node tools/build-portable "$env:RUNNER_TEMP\\electron" "$env:RUNNER_TEMP\\dist"')) out.push('it no longer builds with tools/build-portable on the Electron folder alone, into a dist folder');
+  // The zip holds no demo (build issue 251): nothing in the build job makes one, installs what makes one needs, or hands one to the build.
+  for (const [words, what] of [['demo-reset', 'runs tools/demo-reset'], ['POPPLER', 'names Poppler'], ['Poppler', 'names Poppler'], ['pdftoppm', 'names pdftoppm'], ['\\demo', 'names a demo folder of the runner temp folder']]) {
+    const at = job.lines.find((l) => !l.trim().startsWith('#') && l.includes(words));
+    if (at) out.push(`the build job ${what}, and the zip holds no demo: ${at.trim()}`);
+  }
   const upload = step('Keep the zip and its SHA256SUMS.txt');
   if (!upload.lines.some((l) => l.includes('uses: actions/upload-artifact@'))) out.push('the upload of the zip and its sums no longer uses actions/upload-artifact');
   for (const words of ['name: release-zip', 'path: ${{ runner.temp }}\\dist', 'if-no-files-found: error', 'retention-days: 14']) {
     if (!upload.lines.some((l) => l.trim() === words)) out.push(`the upload of the zip and its sums no longer holds ${words}`);
   }
   if (stepKey(upload, 'if') !== null) out.push(`the upload of the zip and its sums has a condition, ${stepKey(upload, 'if')}, and a manual run must keep the artefact as a tag does`);
-  // The order is held by stepListProblems. A signing step fits between the reset and the build.
+  // The order is held by stepListProblems. A signing step fits before the zip.
   if (!/^ {6}# A SignPath step .*$/m.test(t)) out.push('the comment that says where a SignPath step goes is gone');
   return out;
 }
@@ -458,6 +467,18 @@ const moveStepAfter = (name, after) => (t) => {
   return [...rest.slice(0, end), '', ...step, ...rest.slice(end)].join('\n');
 };
 
+// A step of one job moved after another step of the same job.
+const moveStepAfterIn = (jobName, name, after) => (t) => {
+  const lines = t.split('\n');
+  const jobAt = lines.findIndex((l) => l === `  ${jobName}:`);
+  assert.ok(jobAt >= 0, `no job named ${jobName}`);
+  const head = lines.slice(0, jobAt);
+  const rest = lines.slice(jobAt);
+  const { rest: without, step } = cutStep(rest.join('\n'), name);
+  const end = stepEnd(without, stepStart(without, after));
+  return [...head, ...without.slice(0, end), '', ...step, ...without.slice(end)].join('\n');
+};
+
 const SHA = (n) => n.repeat(40).slice(0, 40);
 const CHECKOUT = 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1';
 const UPLOAD_KEPT = 'name: release-zip\n          path: ${{ runner.temp }}\\dist\n          if-no-files-found: error';
@@ -476,7 +497,8 @@ const BROKEN = [
   ['an input on the manual run', triggerProblems, swap('  workflow_dispatch:\n', '  workflow_dispatch:\n    inputs:\n      publish:\n        type: boolean\n'), /its triggers are/],
   // 2. The pins, and no third-party action.
   ['an action by a tag', pinProblems, swap('actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2', 'actions/attest@v4 # v4.2.2'), /not pinned by a full SHA.*attest@v4/],
-  ['a command that never fails, after a line of the workflow', jobProblems, swap('        run: npm ci --ignore-scripts --omit=optional\n', '        run: npm ci --ignore-scripts --omit=optional || true\n'), /holds \|\| true/],
+  ['a command that never fails, after a line of the workflow', jobProblems, swapNth('        run: npm ci --ignore-scripts --omit=optional\n', '        run: npm ci --ignore-scripts --omit=optional || true\n', 0), /holds \|\| true/],
+  ['a command that never fails, in the smoke job', jobProblems, swapNth('        run: npm ci --ignore-scripts --omit=optional\n', '        run: npm ci --ignore-scripts --omit=optional || true\n', 1), /holds \|\| true/],
   ['an action with no version comment', pinProblems, swapAll('actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2', 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9'), /not pinned by a full SHA.*upload-artifact/],
   ['an action with a short SHA', pinProblems, swapAll('actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333', 'actions/download-artifact@9000827'), /not pinned by a full SHA.*download-artifact/],
   ['a third-party release action, pinned', pinProblems, swap('actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2', `softprops/action-gh-release@${SHA('ab')} # v2.0.0`), /an action outside the five first-party ones: .*softprops/],
@@ -527,7 +549,7 @@ const BROKEN = [
   ['a smoke job that does not wait for the build', jobProblems, swap('    needs: build\n', ''), /the smoke job needs/],
   ['a publish job that goes on after a failed smoke', jobProblems, swap("needs: [attest, smoke]\n    if: ${{ github.event_name == 'push' }}", "needs: [attest, smoke]\n    if: ${{ always() && github.event_name == 'push' }}"), /the publish job has the condition/],
   ['a smoke job that may fail', jobProblems, swap('    needs: build\n', '    needs: build\n    continue-on-error: true\n'), /holds continue-on-error/],
-  ['a step that may fail', jobProblems, swap('        run: npm ci --ignore-scripts --omit=optional\n', '        run: npm ci --ignore-scripts --omit=optional\n        continue-on-error: true\n'), /holds continue-on-error/],
+  ['a step that may fail', jobProblems, swapNth('        run: npm ci --ignore-scripts --omit=optional\n', '        run: npm ci --ignore-scripts --omit=optional\n        continue-on-error: true\n', 0), /holds continue-on-error/],
   ['a publish job that runs when a job was cancelled', jobProblems, swap("needs: [attest, smoke]\n    if: ${{ github.event_name == 'push' }}", "needs: [attest, smoke]\n    if: ${{ !cancelled() && github.event_name == 'push' }}"), /holds cancelled\(\)/],
   ['a smoke job that runs another zip than the build kept', smokeProblems, swapNth('name: release-zip\n', 'name: another-zip\n', 1), /does not fetch the artefact that the build job keeps/],
   ['a publish job that fetches another artefact', artefactProblems, swapNth('name: release-zip\n', 'name: another-zip\n', 3), /the publish job fetches the artefact "another-zip"/],
@@ -539,9 +561,21 @@ const BROKEN = [
   ["a smoke step that is not windows-smoke.yml's", sharedProblems, swap('Expand-Archive -LiteralPath $env:ZIP', 'Expand-Archive -Path $env:ZIP'), /Extract the zip into a folder outside the checkout is not the line-for-line text/],
   ["a check of the zip against its sums that is not windows-smoke.yml's", sharedProblems, swap('if ($actual -ne $expected) { throw', 'if ($false) { throw'), /Check the zip against its SHA256SUMS\.txt is not the line-for-line text/],
   ['a run of the app that is not windows-smoke.yml\'s', sharedProblems, swap('node tools/smoke-windows --exe', 'node tools/smoke-windows --x --exe'), /Run the app under net-watch and drive it is not the line-for-line text/],
-  ['a demo reset that is not windows-smoke.yml\'s', sharedProblems, swap('node tools/demo-reset "$env:RUNNER_TEMP\\demo\\matter"', 'node tools/demo-reset "$env:RUNNER_TEMP\\demo\\other"'), /the build job's step Reset the demo is not/],
-  ["a Poppler hash that is not windows-smoke.yml's", sharedProblems, swap('POPPLER_SHA256: "435e', 'POPPLER_SHA256: "535e'), /the build job's env is/],
-  ["a Poppler install that is not windows-smoke.yml's", sharedProblems, swap('-Filter pdftoppm.exe', '-Filter pdftotext.exe'), /Install Poppler for the demo's reset is not the line-for-line text/],
+  ["a matter that is not windows-smoke.yml's", sharedProblems, swap('node tools/demo-reset "$env:RUNNER_TEMP\\smoke-root\\matter"', 'node tools/demo-reset "$env:RUNNER_TEMP\\smoke-root\\other"'), /the smoke job's step Make the matter outside the zip is not the line-for-line text/],
+  ["a run of the app that is not given windows-smoke.yml's matter", sharedProblems, swap(' --matter "$env:RUNNER_TEMP\\smoke-root\\matter"', ''), /Run the app under net-watch and drive it is not the line-for-line text/],
+  ["a Poppler hash that is not windows-smoke.yml's", sharedProblems, swap('POPPLER_SHA256: "435e', 'POPPLER_SHA256: "535e'), /the smoke job's env is/],
+  ["a Poppler install that is not windows-smoke.yml's", sharedProblems, swap('-Filter pdftoppm.exe', '-Filter pdftotext.exe'), /Install Poppler for the matter's reset is not the line-for-line text/],
+  ['an install of the lockfile in the smoke job that is not windows-smoke.yml\'s', sharedProblems, swapNth('run: npm ci --ignore-scripts --omit=optional', 'run: npm ci', 1), /the smoke job's step Install from the lockfile is not the line-for-line text/],
+  // Build issue 251: the zip holds no demo, so the build job makes none and installs nothing for one.
+  ['a demo root handed to the build again', buildProblems, swap('run: node tools/build-portable "$env:RUNNER_TEMP\\electron" "$env:RUNNER_TEMP\\dist"', 'run: node tools/build-portable "$env:RUNNER_TEMP\\electron" "$env:RUNNER_TEMP\\demo" "$env:RUNNER_TEMP\\dist"'), /no longer builds with tools\/build-portable on the Electron folder alone/],
+  ['a demo reset in the build job', buildProblems, swap('      - name: Build the zip\n', '      - name: Make the matter\n        run: node tools/demo-reset "$env:RUNNER_TEMP\\smoke-root\\matter"\n\n      - name: Build the zip\n'), /the build job runs tools\/demo-reset, and the zip holds no demo/],
+  ['a Poppler version in the build job', buildProblems, swap('    runs-on: windows-latest\n    timeout-minutes: 30\n    defaults:\n      run:\n        shell: pwsh\n    steps:\n      # The attest', '    runs-on: windows-latest\n    timeout-minutes: 30\n    defaults:\n      run:\n        shell: pwsh\n    env:\n      POPPLER_VERSION: "25.07.0-0"\n    steps:\n      # The attest'), /the build job names Poppler, and the zip holds no demo: POPPLER_VERSION/],
+  ['a Poppler install in the build job', buildProblems, swap('      - name: Read the pinned Electron version\n', '      - name: Get pdftoppm\n        run: winget install oschwartz10612.Poppler\n\n      - name: Read the pinned Electron version\n'), /the build job names Poppler, and the zip holds no demo: run: winget install oschwartz10612\.Poppler/],
+  ['a demo folder of the runner temp folder in the build job', buildProblems, swap('      - name: Keep the zip and its SHA256SUMS.txt\n', '      - name: Look\n        run: dir $env:RUNNER_TEMP\\demo\n\n      - name: Keep the zip and its SHA256SUMS.txt\n'), /the build job names a demo folder of the runner temp folder/],
+  ['no Poppler install in the smoke job', stepListProblems, swap("      - name: Install Poppler for the matter's reset\n", '      - name: Look for Poppler\n'), /the smoke job's steps are/],
+  ['no matter made in the smoke job', stepListProblems, swap('      - name: Make the matter outside the zip\n', '      - name: Look for the matter\n'), /the smoke job's steps are/],
+  ['no install of the lockfile in the smoke job', stepListProblems, swapNth('      - name: Install from the lockfile\n        run: npm ci --ignore-scripts --omit=optional\n\n', '', 1), /the smoke job's steps are/],
+  ['a matter made after the app has run', stepListProblems, moveStepAfterIn('smoke', 'Make the matter outside the zip', 'Run the app under net-watch and drive it'), /the smoke job's steps are/],
   // 7. The publish step fails when docs/release-notes/<tag>.md is missing.
   ['no check that the release notes exist', publishProblems, swap(NOTES_CHECK, ''), /script of the step "Publish the release with gh" differs/],
   ['a check of the release notes that does not fail', publishProblems, swap('and the release body comes from it"\n            exit 1', 'and the release body comes from it"\n            exit 0'), /script of the step "Publish the release with gh" differs/],
@@ -583,7 +617,7 @@ const BROKEN = [
   ['a tag refusal that names the tag only', gateProblems, swap(", and package.json's version $version makes the tag v$version", ''), /differs at line 5/],
   ['a tag refusal that names the version only', gateProblems, swap('::error::the tag is $env:GITHUB_REF_NAME, and package.json', '::error::package.json'), /differs at line 5/],
   // 8. Write permissions are on the jobs that need them, and on no other.
-  ['contents: write on the build job', permissionProblems, swap('    timeout-minutes: 30\n    defaults:\n      run:\n        shell: pwsh\n    env:\n', '    timeout-minutes: 30\n    permissions:\n      contents: write\n    defaults:\n      run:\n        shell: pwsh\n    env:\n'), /the build job's permissions are/],
+  ['contents: write on the build job', permissionProblems, swap('    timeout-minutes: 30\n    defaults:\n      run:\n        shell: pwsh\n    steps:\n      # The attest', '    timeout-minutes: 30\n    permissions:\n      contents: write\n    defaults:\n      run:\n        shell: pwsh\n    steps:\n      # The attest'), /the build job's permissions are/],
   ['contents: write at the top', permissionProblems, swap('permissions:\n  contents: read\n', 'permissions:\n  contents: write\n'), /its top-level permissions are/],
   ['write-all at the top', permissionProblems, swap('permissions:\n  contents: read\n', 'permissions: write-all\n'), /its top-level permissions are/],
   ['id-token: write on the publish job', permissionProblems, swap('      contents: write\n', '      contents: write\n      id-token: write\n'), /the publish job's permissions are/],
@@ -593,7 +627,8 @@ const BROKEN = [
   ['permissions of the publish job in one line', permissionProblems, swap('    permissions:\n      contents: write\n', '    permissions: write-all\n'), /the publish job's permissions are/],
   ['a publish job that reads only', permissionProblems, swap('      contents: write\n', '      contents: read\n'), /the publish job's permissions are/],
   ['no id-token on the attest job', permissionProblems, swap('      id-token: write\n', ''), /the attest job's permissions are/],
-  ['a permissions key under a step', permissionProblems, swap('        with:\n          node-version: 24\n\n      - name: Install from the lockfile\n', '        permissions: write-all\n        with:\n          node-version: 24\n\n      - name: Install from the lockfile\n'), /the build job has 1 permissions keys/],
+  ['a permissions key under a step', permissionProblems, swapNth('        with:\n          node-version: 24\n\n      - name: Install from the lockfile\n', '        permissions: write-all\n        with:\n          node-version: 24\n\n      - name: Install from the lockfile\n', 0), /the build job has 1 permissions keys/],
+  ['a permissions key under a step of the smoke job', permissionProblems, swapNth('        with:\n          node-version: 24\n\n      - name: Install from the lockfile\n', '        permissions: write-all\n        with:\n          node-version: 24\n\n      - name: Install from the lockfile\n', 1), /the smoke job has 1 permissions keys/],
   // 9. A manual run keeps the zip and SHA256SUMS.txt as an artefact.
   ['an upload only for a tag push', buildProblems, swap('      - name: Keep the zip and its SHA256SUMS.txt\n', "      - name: Keep the zip and its SHA256SUMS.txt\n        if: ${{ github.event_name == 'push' }}\n"), /the upload of the zip and its sums has a condition/],
   ['a build job that runs only on a tag', jobProblems, swap('  build:\n    name: build\n', "  build:\n    name: build\n    if: ${{ github.event_name == 'push' }}\n"), /the build job has the condition/],

@@ -4,16 +4,20 @@
 // Smoke-tests the portable zip of build issue 116 once it is extracted (build issue 141), on Windows. It starts the
 // extracted Court Bundler.exe under tools/net-watch.ps1, so the run fails on any network call, with
 // no Node or npm on the PATH the app is given. Then it drives the app through its first screen, a
-// bundle built from the shipped demo matter and the check report on that bundle opened in the PDF
+// bundle built from the matter it is given and the check report on that bundle opened in the PDF
 // window, as tools/lib/smoke.js says, and it closes every process it started. Nothing is
 // downloaded, and nothing in the checkout is run as part of the app: the app is the extracted
 // folder's own resources/app.
 //
-// Usage: node tools/smoke-windows --exe <extracted folder>\Court Bundler.exe --out <new folder>
+// Usage: node tools/smoke-windows --exe <extracted folder>\Court Bundler.exe --out <new folder> --matter <matter folder>
 //
-// --exe  the Court Bundler.exe of a folder that Expand-Archive made from the zip. The folder must lie
-//        outside this checkout, and hold resources/app and Court Bundler demo\matter.
-// --out  a folder that does not exist yet. It ends holding steps.txt (each step, and each note),
+// --exe     the Court Bundler.exe of a folder that Expand-Archive made from the zip. The folder must lie
+//           outside this checkout, and hold resources/app. It must hold no Court Bundler demo, since no
+//           release holds a demo (build issue 251).
+// --matter  the matter folder the run opens, made by tools/demo-reset before the app starts, such as
+//           <root>\matter. It must lie outside the extracted folder and outside this checkout, since the
+//           run writes its output in it. Its parent holds the demo's users, which the app reads.
+// --out     a folder that does not exist yet. It ends holding steps.txt (each step, and each note),
 //        screenshots/ (01 to 04, and 99-failure.png when a step fails), net-watch-console.txt (what
 //        net-watch printed) and net-watch/ (poll.csv, net-log.json and summary.txt, as net-watch.ps1
 //        writes them), the run's artefacts.
@@ -35,7 +39,7 @@ const { SmokeError } = smoke;
 
 function refuse(message) {
   console.error(`smoke-windows: ${message}`);
-  console.error('usage: node tools/smoke-windows --exe <extracted folder>\\Court Bundler.exe --out <new folder>');
+  console.error('usage: node tools/smoke-windows --exe <extracted folder>\\Court Bundler.exe --out <new folder> --matter <matter folder>');
   process.exit(2);
 }
 
@@ -53,12 +57,12 @@ async function main() {
   const folder = path.dirname(exe);
   const out = path.resolve(given.out);
   const app = path.join(folder, 'resources', 'app');
-  const matter = path.join(folder, 'Court Bundler demo', 'matter');
+  const matter = path.resolve(given.matter);
   const stat = (p) => {
     const s = fs.statSync(p, { throwIfNoEntry: false });
     return !s ? null : s.isDirectory() ? 'folder' : s.isFile() ? 'file' : 'other';
   };
-  const refusal = smoke.refusalFor({ platform: process.platform, exe, out, repo: REPO, stat });
+  const refusal = smoke.refusalFor({ platform: process.platform, exe, out, matter, repo: REPO, stat });
   if (refusal) refuse(refusal);
   fs.mkdirSync(path.join(out, 'screenshots'), { recursive: true });
 

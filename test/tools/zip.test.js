@@ -180,7 +180,7 @@ test('what the writer makes, extract unpacks: folders, deflated, stored, empty a
     zipEntry('docs/a.txt', text),
     zipEntry('b.bin', noise),
     zipEntry('empty.txt', ''),
-    zipEntry('Court Bundler demo/ünïcödé.txt', 'x'),
+    zipEntry('Folder with spaces/ünïcödé.txt', 'x'),
   ]);
   const methods = Object.fromEntries(readEntries(zip).map((e) => [e.name, e.method]));
   assert.equal(methods['docs/a.txt'], 8, 'text that deflate shrinks is deflated');
@@ -190,7 +190,7 @@ test('what the writer makes, extract unpacks: folders, deflated, stored, empty a
   assert.deepEqual(fs.readFileSync(path.join(dest, 'docs', 'a.txt')), text);
   assert.deepEqual(fs.readFileSync(path.join(dest, 'b.bin')), noise);
   assert.equal(fs.readFileSync(path.join(dest, 'empty.txt')).length, 0);
-  assert.equal(fs.readFileSync(path.join(dest, 'Court Bundler demo', 'ünïcödé.txt'), 'utf8'), 'x');
+  assert.equal(fs.readFileSync(path.join(dest, 'Folder with spaces', 'ünïcödé.txt'), 'utf8'), 'x');
 });
 
 test('the writer marks a folder entry as a folder for Windows and for Unix', () => {

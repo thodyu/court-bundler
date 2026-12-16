@@ -4,7 +4,7 @@
 // runner. The zip is extracted, and Court Bundler.exe runs under tools/net-watch.ps1 with two
 // loopback ports open: Chromium's remote debugging, which the driver reads and presses the page
 // through, and Node's inspector, which the driver uses for two things only. It replaces the
-// native folder dialog's answer with the demo's matter folder, since a script cannot press a
+// native folder dialog's answer with the matter folder it is given, since a script cannot press a
 // native dialog, and it asks the app to quit, so Chromium writes the net log as the app closes.
 // Both speak the same JSON messages over a WebSocket, and Node 24's own WebSocket carries them.
 //
@@ -22,6 +22,7 @@ const net = require('node:net');
 const { sleep } = require('./spike/checks');
 const { matches } = require('../../app/main/panel');
 const { PINS } = require('../../app/main/exe-pin');
+const { DEMO } = require('./portable');
 
 // The words of the data panel's checksum check when it passes for the exe the smoke test starts,
 // the built Court Bundler.exe (build issue 233), as app/main/panel.js writes them.
@@ -224,7 +225,7 @@ function blockedProblems(shown) {
 // is opened.
 function bannerProblems(shown, expectBanner) {
   const out = [];
-  if (shown.bannerHidden !== false) out.push('the demo-mode banner is hidden after the demo matter was opened');
+  if (shown.bannerHidden !== false) out.push('the demo-mode banner is hidden after the matter was opened');
   if (shown.banner !== expectBanner) out.push(`the demo-mode banner reads ${JSON.stringify(shown.banner)}, not ${JSON.stringify(expectBanner)}`);
   return out;
 }
@@ -334,16 +335,22 @@ function isOutside(repo, folder, p = path) {
   return rel === '..' || rel.startsWith(`..${p.sep}`);
 }
 
-// Why the driver refuses to start, as one line, or null. input: { platform, exe, out, repo } with
-// absolute paths, and stat(file) giving 'file', 'folder' or null for a path.
-function refusalFor({ platform, exe, out, repo, stat }) {
+// Why the driver refuses to start, as one line, or null. input: { platform, exe, out, matter, repo } with
+// absolute paths, and stat(file) giving 'file', 'folder' or null for a path. The matter is a folder that
+// tools/demo-reset made, outside the extracted zip and outside the repository, since the zip holds no demo
+// (build issue 251), and the run writes its output in it.
+function refusalFor({ platform, exe, out, matter, repo, stat }) {
   if (platform !== 'win32') return 'this runs on Windows only, since it starts Court Bundler.exe and tools/net-watch.ps1';
   const folder = path.dirname(exe);
   if (path.basename(exe) !== 'Court Bundler.exe' || stat(exe) !== 'file') return `${exe} is not a Court Bundler.exe`;
   if (!isOutside(repo, folder)) return `${folder} lies inside the checkout ${repo}, so the app could lean on it`;
-  for (const dir of [path.join(folder, 'resources', 'app'), path.join(folder, 'Court Bundler demo', 'matter')]) {
-    if (stat(dir) !== 'folder') return `${dir} is not a folder, and the extracted zip should hold it`;
-  }
+  const app = path.join(folder, 'resources', 'app');
+  if (stat(app) !== 'folder') return `${app} is not a folder, and the extracted zip should hold it`;
+  // No release holds a demo, so a zip that does is refused whatever else it holds.
+  if (stat(path.join(folder, DEMO)) !== null) return `${path.join(folder, DEMO)} is in the extracted zip, and no release holds a demo`;
+  if (!isOutside(folder, matter)) return `the matter folder ${matter} lies inside the extracted zip ${folder}, and the matter is made outside the zip`;
+  if (!isOutside(repo, matter)) return `the matter folder ${matter} lies inside the checkout ${repo}, so the run would write its output there`;
+  if (stat(matter) !== 'folder') return `the matter folder ${matter} is not a folder, and the smoke test opens the matter it is given`;
   if (stat(out) !== null) return `${out} already exists. Name a new folder, so no earlier run's logs are read.`;
   return null;
 }
@@ -436,18 +443,19 @@ async function freePorts(listen = net.createServer) {
 
 // ---- the arguments ----
 
-// The --exe and --out of the command line, as { exe, out }. A SmokeError names what is wrong:
-// an unknown name, a name with no value or whose value is another flag, or a missing flag.
+// The --exe, --out and --matter of the command line, as { exe, out, matter }. A SmokeError names what is
+// wrong: an unknown name, a name with no value or whose value is another flag, a name given twice, or a
+// missing flag.
 function parseArgs(args) {
   const found = {};
   for (let i = 0; i < args.length; i += 1) {
     const name = args[i];
-    if (name !== '--exe' && name !== '--out') throw new SmokeError(`unknown argument ${name}`);
+    if (name !== '--exe' && name !== '--out' && name !== '--matter') throw new SmokeError(`unknown argument ${name}`);
     if (!args[i + 1] || args[i + 1].startsWith('--')) throw new SmokeError(`${name} needs a value`);
     if (name.slice(2) in found) throw new SmokeError(`${name} is given twice`);
     found[name.slice(2)] = args[(i += 1)];
   }
-  if (!found.exe || !found.out) throw new SmokeError('name --exe and --out');
+  if (!found.exe || !found.out || !found.matter) throw new SmokeError('name --exe, --out and --matter');
   return found;
 }
 
@@ -617,7 +625,7 @@ async function runSteps(steps, { log = () => {} } = {}) {
 // The steps of the drive, from the first screen to the report. page.eval(expression) and
 // main.eval(expression) give what a script gives in the page and in the main process, page.screenshot(name)
 // saves a screenshot, page.pdfWindow() resolves when the PDF window is open and says its URL, and
-// outputDir is the demo matter's output folder. expect is firstScreenProblems' reference and
+// outputDir is the matter's output folder. expect is firstScreenProblems' reference and
 // expectBanner the rules' banner. wait is waitFor's, so a test shortens it.
 function driveSteps({ page, main, matter, outputDir, expect, expectBanner, fsImpl = fs, wait = waitFor }) {
   const click = (id) => page.eval(`document.getElementById(${JSON.stringify(id)}).click()`);
@@ -636,14 +644,14 @@ function driveSteps({ page, main, matter, outputDir, expect, expectBanner, fsImp
       },
     },
     {
-      name: 'the folder dialog answered with the shipped demo matter',
+      name: 'the folder dialog answered with the matter given',
       async run() {
         const said = await main.eval(
           `(() => { const { dialog } = ${MAIN_ELECTRON}; dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [${JSON.stringify(matter)}] }); return typeof dialog.showOpenDialog; })()`,
         );
         if (said !== 'function') throw new SmokeError(`the main process gave ${JSON.stringify(said)} after the dialog was replaced`);
         await click('choose-matter');
-        await until("the saved inputs of the demo matter's bundle screen", "[...document.querySelectorAll('#bundle-saved button.pick')].map((b) => b.firstElementChild.textContent)", (o) => o.includes('state-agreed'), 60000);
+        await until("the saved inputs of the matter's bundle screen", "[...document.querySelectorAll('#bundle-saved button.pick')].map((b) => b.firstElementChild.textContent)", (o) => o.includes('state-agreed'), 60000);
         // The page reads the users, the lock and the panel after the saved inputs. The top bar names who acts
         // in the same draw that writes the lock's banner, so it is read once the top bar does and the status line
         // says the matter is open (build issue 219), which the page's last read of the panel writes.
@@ -653,7 +661,7 @@ function driveSteps({ page, main, matter, outputDir, expect, expectBanner, fsImp
       },
     },
     {
-      name: 'a bundle built from the demo matter, and its PDF on disk',
+      name: 'a bundle built from the matter, and its PDF on disk',
       async run() {
         await click('show-bundle');
         // The saved inputs are a list (build issue 203): state-agreed is pressed in it by its name, which opens

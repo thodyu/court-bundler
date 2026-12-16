@@ -7,6 +7,8 @@
 // synthetic repository that holds one small file for each entry of the app's list and a small icon.
 // The cases at the end build from this repository itself, to check what resources/app holds, that
 // every require the app makes lands inside it, and that Court Bundler.exe carries the app's icon.
+// The zip holds the app, Electron and its licence files only (build issue 251): no case here hands the
+// build a demo root, and the cases on the zip's list, on the old call and on Electron's own zip hold that.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -15,8 +17,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { root: REPO, tempDir, writeFile, runTool } = require('./helpers');
 const { readEntries, extract, zipEntry, zipToBuffer } = require('../../tools/lib/zip');
-const { APP_FILES, buildPortable, traceRequires } = require('../../tools/lib/portable');
-const { MARKER } = require('../../tools/lib/demo-reset');
+const { APP_FILES, DEMO, buildPortable, traceRequires } = require('../../tools/lib/portable');
 const { ICON, ICON_DARK, FRAMES, readIco } = require('../../tools/lib/icon');
 const { checkElectron, PIN_COMMAND } = require('../../tools/lib/electron');
 const { writeExeIcon } = require('../../tools/lib/exe-icon');
@@ -46,13 +47,6 @@ const ELECTRON = [
 ];
 const electronZip = (entries = ELECTRON) => zipToBuffer(entries.map(([name, data]) => zipEntry(name, data)));
 
-const DEMO = [
-  [MARKER, 'synthetic root marker\n'],
-  ['.court-bundler/users/user-1.json', '{ "type": "user.set" }\n'],
-  ['demo/' + MARKER, 'synthetic matter marker\n'],
-  ['demo/state-disputed/doc-01.pdf', '%PDF-1.7 synthetic\n'],
-];
-
 // A package keeps a file whose name starts with a dot, and the repository's own folders do not.
 const PACKAGE_DOT_FILE = '.npmignore';
 const isPackage = (entry) => entry.startsWith('node_modules/');
@@ -78,9 +72,9 @@ function makeRepo(dir, pin, { version = '0.1.0' } = {}) {
   }
 }
 
-// An Electron download folder, a pin, a repository, a demo root and an output path that does not
-// exist yet, all in one temporary folder. Each option changes one part.
-function setup(t, { electron = electronZip(), sums, pin = (p) => p, repo = () => {}, demo = DEMO } = {}) {
+// An Electron download folder, a pin, a repository and an output path that does not exist yet, all in
+// one temporary folder. Each option changes one part.
+function setup(t, { electron = electronZip(), sums, pin = (p) => p, repo = () => {} } = {}) {
   const base = tempDir(t);
   const electronFolder = path.join(base, 'download');
   fs.mkdirSync(electronFolder);
@@ -90,12 +84,10 @@ function setup(t, { electron = electronZip(), sums, pin = (p) => p, repo = () =>
   const root = path.join(base, 'repo');
   makeRepo(root, thePin);
   repo(root);
-  const demoRoot = path.join(base, 'demo-root');
-  for (const [name, data] of demo) writeFile(path.join(demoRoot, name), data);
-  return { base, electronFolder, root, demoRoot, output: path.join(base, 'out'), pin: thePin };
+  return { base, electronFolder, root, output: path.join(base, 'out'), pin: thePin };
 }
 
-const build = (s) => buildPortable({ electronFolder: s.electronFolder, demoRoot: s.demoRoot, output: s.output, root: s.root });
+const build = (s) => buildPortable({ electronFolder: s.electronFolder, output: s.output, root: s.root });
 
 // A refusal: one line that matches, and no output folder left behind.
 function assertRefused(s, pattern) {
@@ -112,7 +104,7 @@ function assertRefused(s, pattern) {
 
 const fileNames = (zip) => readEntries(zip).filter((e) => !e.isDirectory).map((e) => e.name).sort();
 
-test("a build holds exactly the listed files: Electron with electron.exe renamed, the app list in resources/app with each package's dot file and no .gitkeep, the demo as Court Bundler demo", (t) => {
+test("a build holds exactly the listed files: Electron with electron.exe renamed and the app list in resources/app with each package's dot file and no .gitkeep", (t) => {
   const s = setup(t);
   build(s);
   assert.deepEqual(fs.readdirSync(s.output).sort(), [BUILT, 'SHA256SUMS.txt']);
@@ -128,7 +120,6 @@ test("a build holds exactly the listed files: Electron with electron.exe renamed
     'resources/app/app/main/main.js',
     `resources/app/${ICON}`,
     'resources/app/app/preload/preload.js',
-    ...DEMO.map(([name]) => `Court Bundler demo/${name}`),
   ].sort();
   assert.deepEqual(fileNames(zip), expected);
 
@@ -136,7 +127,23 @@ test("a build holds exactly the listed files: Electron with electron.exe renamed
   extract(zip, dest);
   assert.equal(fs.readFileSync(path.join(dest, 'LICENSE'), 'utf8'), 'synthetic Electron licence\n');
   assert.equal(fs.readFileSync(path.join(dest, 'resources', 'app', 'tools', 'electron-pin.json'), 'utf8'), JSON.stringify(s.pin));
-  for (const [name, data] of DEMO) assert.equal(fs.readFileSync(path.join(dest, 'Court Bundler demo', name), 'utf8'), data);
+});
+
+// Build issue 251: no release holds a demo. The zip is read back entry by entry, so a file or a folder under the
+// demo's name fails here whatever put it there. The names come from the zip's own directory, not from the list above.
+test('a zip built by buildPortable holds no file or folder named Court Bundler demo or under it in any case and no marker of a demo matter', (t) => {
+  const s = setup(t);
+  build(s);
+  const zip = fs.readFileSync(path.join(s.output, BUILT));
+  const names = readEntries(zip).map((e) => e.name);
+  assert.ok(names.length > 10, 'the zip has entries to read');
+  assert.equal(DEMO, 'Court Bundler demo');
+  assert.deepEqual(names.filter((n) => n.toLowerCase().startsWith(`${DEMO.toLowerCase()}/`) || n.toLowerCase() === DEMO.toLowerCase()), []);
+  assert.deepEqual(names.filter((n) => /(^|\/)court-bundler-demo-matter\.txt$/.test(n)), [], 'no marker of a demo matter');
+  const dest = path.join(s.base, 'unpacked-demo');
+  extract(zip, dest);
+  assert.equal(fs.existsSync(path.join(dest, DEMO)), false);
+  assert.deepEqual(fs.readdirSync(dest).sort(), ['Court Bundler.exe', 'LICENSE', 'LICENSES.chromium.html', 'locales', 'resources']);
 });
 
 // The Court Bundler.exe of a built zip, extracted beside the build.
@@ -182,7 +189,7 @@ test('two builds from the same Electron zip and icon give the same Court Bundler
   const s = setup(t);
   build(s);
   const second = path.join(s.base, 'out-2');
-  buildPortable({ electronFolder: s.electronFolder, demoRoot: s.demoRoot, output: second, root: s.root });
+  buildPortable({ electronFolder: s.electronFolder, output: second, root: s.root });
   const first = builtExe(s);
   const again = builtExe(s, second, path.join(s.base, 'unpacked-2'));
   assert.deepEqual(iconOf(first), SMALL_ICON);
@@ -355,7 +362,6 @@ for (const [what, text, field] of [
 for (const [held, name] of [
   ['Court Bundler.exe', 'Court Bundler.exe'],
   ['resources/app/', 'resources/app'],
-  ['Court Bundler demo/', 'Court Bundler demo'],
 ]) {
   test(`an Electron zip that already holds ${name} is refused, so nothing of Electron's is overwritten`, (t) => {
     const s = setup(t, { electron: electronZip([...ELECTRON, [held, held.endsWith('/') ? undefined : 'x']]) });
@@ -363,51 +369,41 @@ for (const [held, name] of [
   });
 }
 
-test('a demo root that holds no court-bundler-demo-matter.txt is refused', (t) => {
-  const s = setup(t, { demo: DEMO.filter(([name]) => !name.endsWith(MARKER)) });
-  assertRefused(s, /^the demo root .* holds no court-bundler-demo-matter\.txt, so it is not one tools\/demo-reset made$/);
-});
-
-test('a demo root whose only marker lies in its matter folder is taken', (t) => {
-  const s = setup(t, { demo: DEMO.filter(([name]) => name !== MARKER) });
-  build(s);
-  assert.ok(fileNames(fs.readFileSync(path.join(s.output, BUILT))).includes(`Court Bundler demo/demo/${MARKER}`));
-});
-
-test('a demo root that is not there, or is a file, is refused', (t) => {
-  const s = setup(t);
-  fs.rmSync(s.demoRoot, { recursive: true });
-  assertRefused(s, /^the demo root .* is not a folder$/);
-  writeFile(s.demoRoot, 'a file\n');
-  assertRefused(s, /^the demo root .* is not a folder$/);
-});
-
-test('a link inside the demo root is refused, not followed', (t) => {
-  const s = setup(t);
-  fs.symlinkSync(s.root, path.join(s.demoRoot, 'demo', 'outside'));
-  assertRefused(s, /^the demo root holds a link, .*outside, and the build copies only files and folders$/);
-});
+// Build issue 251: the build adds no demo, and refuses an Electron zip that already holds one, so that no release
+// can hold a file under the demo's name whatever the zip it was given.
+for (const [what, entries] of [
+  ['an empty folder', [['Court Bundler demo/']]],
+  ['a folder with a file in it', [['Court Bundler demo/'], ['Court Bundler demo/matter/doc.pdf', '%PDF-1.7 synthetic\n']]],
+  ['a file', [['Court Bundler demo', 'x']]],
+]) {
+  test(`an Electron zip that holds Court Bundler demo as ${what} is refused since no release holds a demo`, (t) => {
+    const s = setup(t, { electron: electronZip([...ELECTRON, ...entries]) });
+    assertRefused(s, /^the Electron zip holds Court Bundler demo, and no release holds a demo$/);
+  });
+}
 
 test('a link inside an app list folder is refused, not followed', (t) => {
   const s = setup(t);
-  fs.symlinkSync(s.demoRoot, path.join(s.root, 'engine', 'outside'));
+  fs.symlinkSync(s.base, path.join(s.root, 'engine', 'outside'));
   assertRefused(s, /^the app holds a link, .*outside, and the build copies only files and folders$/);
 });
 
-test('a demo file name that Windows does not write as a file is refused', (t) => {
-  const s = setup(t, { demo: [...DEMO, ['demo/aux.txt', 'x']] });
-  assertRefused(s, /^Court Bundler demo\/demo\/aux\.txt is not a name Windows writes as a file$/);
+// The zip's names are held to what Windows writes as a file, and to no two that differ only in case, whatever folder of
+// the app list they are under. (The demo's files were the first these guards read, until build issue 251.)
+test('an app file name that Windows does not write as a file is refused', (t) => {
+  const s = setup(t, { repo: (root) => writeFile(path.join(root, 'engine', 'aux.txt'), 'x') });
+  assertRefused(s, /^resources\/app\/engine\/aux\.txt is not a name Windows writes as a file$/);
 });
 
-test('two demo file names that differ only in case are refused, since Windows holds them as one', (t) => {
-  const s = setup(t, { demo: [...DEMO, ['demo/A.pdf', 'x'], ['demo/a.pdf', 'y']] });
-  assertRefused(s, /^Court Bundler demo\/demo\/a\.pdf and Court Bundler demo\/demo\/A\.pdf differ only in case, and Windows holds them as one file$/);
+test('two app file names that differ only in case are refused since Windows holds them as one', (t) => {
+  const s = setup(t, { repo: (root) => { writeFile(path.join(root, 'engine', 'A.js'), 'x'); writeFile(path.join(root, 'engine', 'a.js'), 'y'); } });
+  assertRefused(s, /^resources\/app\/engine\/a\.js and resources\/app\/engine\/A\.js differ only in case, and Windows holds them as one file$/);
 });
 
-test('two demo file names that Windows folds to one by upper case, the long s and s, are refused', (t) => {
+test('two app file names that Windows folds to one by upper case (the long s and s) are refused', (t) => {
   // Windows compares names by its upper-case table, where ſ (U+017F) is S. In lower case it stays ſ.
-  const s = setup(t, { demo: [...DEMO, ['demo/s.pdf', 'x'], ['demo/ſ.pdf', 'y']] });
-  assertRefused(s, /^Court Bundler demo\/demo\/ſ\.pdf and Court Bundler demo\/demo\/s\.pdf differ only in case, and Windows holds them as one file$/);
+  const s = setup(t, { repo: (root) => { writeFile(path.join(root, 'engine', 's.js'), 'x'); writeFile(path.join(root, 'engine', 'ſ.js'), 'y'); } });
+  assertRefused(s, /^resources\/app\/engine\/ſ\.js and resources\/app\/engine\/s\.js differ only in case, and Windows holds them as one file$/);
 });
 
 test('an output folder that already exists is refused and left as it was', (t) => {
@@ -517,10 +513,10 @@ test('traceRequires names a bare Node module as outside resources/app even when 
   assert.deepEqual(traceRequires(dir).problems, ['app/main/main.js:1 "fs", which resolves outside resources/app']);
 });
 
-test('tools/build-portable refuses with exit 1 and one line on stderr, and leaves no output folder', (t) => {
+test('tools/build-portable refuses with exit 1 and one line on stderr and leaves no output folder', (t) => {
   // This repository's pin is the real Electron's, so the synthetic zip does not match it.
   const s = setup(t);
-  const r = runTool('build-portable', [s.electronFolder, s.demoRoot, s.output]);
+  const r = runTool('build-portable', [s.electronFolder, s.output]);
   assert.equal(r.status, 1, r.stderr);
   assert.match(r.stderr, /^build-portable: electron-v44\.5\.1-win32-x64\.zip has SHA-256 [0-9a-f]{64}, and the pin in .* names [0-9a-f]{64}\n$/);
   assert.equal(r.stdout, '');
@@ -542,7 +538,7 @@ for (const [what, change, pattern] of [
   test(`tools/build-portable refuses ${what} with exit 1 and one line`, (t) => {
     const s = setup(t);
     change(s);
-    const r = runTool('build-portable', [s.electronFolder, s.demoRoot, s.output]);
+    const r = runTool('build-portable', [s.electronFolder, s.output]);
     assert.equal(r.status, 1, r.stderr);
     assert.match(r.stderr, pattern);
     assert.equal(fs.existsSync(s.output), false);
@@ -553,20 +549,35 @@ test('tools/build-portable lets an error that is no refusal surface as itself, w
   // The output's parent is a file, so looking at the output folder fails with ENOTDIR.
   const s = setup(t);
   writeFile(path.join(s.base, 'a-file'), 'x');
-  const r = runTool('build-portable', [s.electronFolder, s.demoRoot, path.join(s.base, 'a-file', 'out')]);
+  const r = runTool('build-portable', [s.electronFolder, path.join(s.base, 'a-file', 'out')]);
   assert.equal(r.status, 1, r.stderr);
   assert.doesNotMatch(r.stderr, /^build-portable: /);
   assert.match(r.stderr, /ENOTDIR/);
   assert.match(r.stderr, /\n\s+at /, 'the stack is shown');
 });
 
-for (const args of [[], ['a', 'b'], ['a', 'b', 'c', 'd'], ['--root', 'a', 'b']]) {
-  test(`tools/build-portable with ${JSON.stringify(args)} is a usage error with exit 2`, () => {
+const USAGE = 'usage: node tools/build-portable <electron folder> <output folder>';
+for (const args of [[], ['a'], ['a', 'b', 'c', 'd'], ['--root', 'a'], ['--root', 'a', 'b']]) {
+  test(`tools/build-portable with the arguments [${args.join(' ')}] is a usage error with exit 2`, () => {
     const r = runTool('build-portable', args);
     assert.equal(r.status, 2);
-    assert.match(r.stderr, /^build-portable: .*\nusage: node tools\/build-portable <electron folder> <demo root> <output folder>\n$/);
+    assert.match(r.stderr, new RegExp(`^build-portable: .*\\n${USAGE}\\n$`));
+    assert.equal(r.stdout, '');
   });
 }
+
+// Build issue 251: the old call, <electron folder> <demo root> <output folder>, is a usage error that says the demo root is
+// gone, and builds nothing, not even a zip with no demo. A script that still names a demo root learns it here.
+test('tools/build-portable with the old three arguments is a usage error with exit 2 that says the demo root is gone and builds nothing', (t) => {
+  const s = setup(t);
+  const demoRoot = path.join(s.base, 'demo-root');
+  fs.mkdirSync(demoRoot);
+  const r = runTool('build-portable', [s.electronFolder, demoRoot, s.output]);
+  assert.equal(r.status, 2, r.stderr);
+  assert.equal(r.stderr, `build-portable: was given 3 folders, and the demo root is gone: the zip holds no demo, so give the Electron folder and the output folder only\n${USAGE}\n`);
+  assert.equal(r.stdout, '');
+  assert.equal(fs.existsSync(s.output), false, 'nothing was built');
+});
 
 // The cases below build from this repository, with the synthetic Electron zip and a pin for it.
 let repoBuild;
@@ -579,7 +590,7 @@ function buildFromRepo(t) {
     process.on('exit', () => fs.rmSync(base, { recursive: true, force: true }));
     const pinPath = path.join(s.base, 'repo', 'tools', 'electron-pin.json');
     const output = path.join(base, 'out');
-    buildPortable({ electronFolder: s.electronFolder, demoRoot: s.demoRoot, output, root: REPO, pinPath });
+    buildPortable({ electronFolder: s.electronFolder, output, root: REPO, pinPath });
     const dest = path.join(base, 'unpacked');
     extract(fs.readFileSync(path.join(output, fs.readdirSync(output).find((n) => n.endsWith('.zip')))), dest);
     repoBuild = path.join(dest, 'resources', 'app');
