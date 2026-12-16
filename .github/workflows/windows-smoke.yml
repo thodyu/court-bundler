@@ -21,7 +21,7 @@
 # Every action is pinned by the full commit SHA of a release published at least 14 days before it
 # was chosen, with the version in a comment. Poppler, which tools/demo-reset needs for state-agreed in
 # the smoke test's matter, is a pinned release download, checked against the sha256 that GitHub lists
-# for the file. The zip never holds it.
+# for the file. The zip does not hold it, since the build copies only the app's own list of files.
 
 name: windows-smoke
 

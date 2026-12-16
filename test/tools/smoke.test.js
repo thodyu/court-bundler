@@ -541,7 +541,7 @@ test('the driver takes the matter from its argument outside the zip and names no
   assert.match(driver, /smoke\.driveSteps\(\{ \.\.\.driver, matter, outputDir: path\.join\(matter, OUTPUT\)/);
   assert.doesNotMatch(driver, /Court Bundler demo/);
   assert.doesNotMatch(driver, /path\.join\(folder, '[^']*', 'matter'\)/, 'no matter is read from a folder of the zip');
-  assert.ok(!read('tools/lib/smoke.js').includes("'Court Bundler demo'"), 'the folder of the old demo is named once, in tools/lib/portable.js');
+  assert.ok(!read('tools/lib/smoke.js').includes("'Court Bundler demo'"), 'tools/lib/smoke.js does not spell out the old demo folder name, and takes it from tools/lib/portable.js');
 });
 
 test("the driver gives the closing its own call for the inspector's client and none of it in the call for the page's client", () => {

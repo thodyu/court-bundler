@@ -96,7 +96,7 @@ row P_DEMO_WORDS "$IN_EMPTY,$IN_FOLDER,$IN_FILE" $P 'and no release holds a demo
 
 # The old call: a three-folder call that is not a usage error, one that does not say the demo root is gone, and the usage line that still names it.
 row B_THREE_ARGS "$OLD3" $B 'if (args.length === 3) usage(' 'if (false) usage('
-row B_THREE_WORDS "$OLD3" $B 'the demo root is gone: the zip holds no demo, so give the Electron folder and the output folder only' 'needs 2 folders, and was given 3'
+row B_THREE_WORDS "$OLD3" $B 'and the demo root is gone: the zip holds no demo, so give' 'and the zip holds no demo, so give'
 row B_USAGE_LINE "$USAGE0,$USAGE1,$USAGE4,$OLD3" $B "<electron folder> <output folder>');" "<electron folder> <demo root> <output folder>');"
 row B_TWO_ONLY "$USAGE0,$USAGE1" $B 'if (args.length !== 2) usage(' 'if (args.length > 2) usage('
 row B_TWO_MORE "$USAGE4" $B 'if (args.length !== 2) usage(' 'if (args.length < 2) usage('

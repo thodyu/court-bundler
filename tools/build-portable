@@ -14,7 +14,8 @@
 // <electron folder>  holds the hand-saved electron-v<version>-win32-x64.zip and SHASUMS256.txt.
 // <output folder>    must not exist yet. It ends holding the zip and SHA256SUMS.txt.
 // The build no longer takes a demo root. A call with three folders, the old form with the demo root between
-// the other two, is a usage error that says so, and builds nothing.
+// the other two, is a usage error that says the demo root is gone, and builds nothing. A call with any other
+// number of folders is a usage error that says how many it was given.
 // Exit 0 on a build, 1 on a refusal (the output folder the build made is removed, with the folders
 // it made above it), 2 on a usage error. A refusal is one line starting build-portable:. Any other
 // error is shown as Node shows it, with its stack, and exit 1. A build that passes names on stderr,
@@ -33,7 +34,7 @@ function usage(message) {
 const args = process.argv.slice(2);
 const option = args.find((a) => a.startsWith('--'));
 if (option) usage(`unknown option ${option}`);
-if (args.length === 3) usage('the demo root is gone: the zip holds no demo, so give the Electron folder and the output folder only');
+if (args.length === 3) usage('was given 3 folders, and the demo root is gone: the zip holds no demo, so give the Electron folder and the output folder only');
 if (args.length !== 2) usage(`needs 2 folders, and was given ${args.length}`);
 
 try {

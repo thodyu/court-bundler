@@ -574,7 +574,7 @@ test('tools/build-portable with the old three arguments is a usage error with ex
   fs.mkdirSync(demoRoot);
   const r = runTool('build-portable', [s.electronFolder, demoRoot, s.output]);
   assert.equal(r.status, 2, r.stderr);
-  assert.equal(r.stderr, `build-portable: the demo root is gone: the zip holds no demo, so give the Electron folder and the output folder only\n${USAGE}\n`);
+  assert.equal(r.stderr, `build-portable: was given 3 folders, and the demo root is gone: the zip holds no demo, so give the Electron folder and the output folder only\n${USAGE}\n`);
   assert.equal(r.stdout, '');
   assert.equal(fs.existsSync(s.output), false, 'nothing was built');
 });
