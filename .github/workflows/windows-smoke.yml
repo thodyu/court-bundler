@@ -4,8 +4,11 @@
 # its SHA256SUMS.txt, extracts it with Expand-Archive into a folder outside the checkout, and runs
 # the extracted Court Bundler.exe under tools/net-watch.ps1, so the run fails on
 # any network call, with no Node or npm on the PATH the app is given. tools/smoke-windows drives the
-# app through its first screen, a bundle built from the shipped demo folder and the check report on
-# that bundle, then keeps the screenshots and net-watch's summary as the run's artefacts.
+# app through its first screen, a bundle built from a demo matter and the check report on that
+# bundle, then keeps the screenshots and net-watch's summary as the run's artefacts. The zip holds no
+# demo (build issue 251), so the job makes the matter outside the zip and the checkout with
+# tools/demo-reset, in a step of its own just before the app runs, and gives tools/smoke-windows that
+# folder as --matter.
 #
 # It runs on workflow_dispatch and on a tag named v*, and on nothing else, so it does not run on a push
 # of a branch or on a pull request. A run by hand has one input, break_the_copy. On, it deletes one
@@ -16,8 +19,9 @@
 # prompt, so the README's note on those is not tested here.
 #
 # Every action is pinned by the full commit SHA of a release published at least 14 days before it
-# was chosen, with the version in a comment. Poppler, which tools/demo-reset needs for state-agreed,
-# is a pinned release download, checked against the sha256 that GitHub lists for the file.
+# was chosen, with the version in a comment. Poppler, which tools/demo-reset needs for state-agreed in
+# the smoke test's matter, is a pinned release download, checked against the sha256 that GitHub lists
+# for the file. The zip never holds it.
 
 name: windows-smoke
 
@@ -59,18 +63,6 @@ jobs:
       - name: Install from the lockfile
         run: npm ci --ignore-scripts --omit=optional
 
-      - name: Install Poppler for the demo's reset
-        run: |
-          $zip = Join-Path $env:RUNNER_TEMP 'poppler.zip'
-          Invoke-WebRequest -MaximumRetryCount 3 -RetryIntervalSec 5 -Uri "https://github.com/oschwartz10612/poppler-windows/releases/download/v$env:POPPLER_VERSION/Release-$env:POPPLER_VERSION.zip" -OutFile $zip
-          $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLowerInvariant()
-          if ($actual -ne $env:POPPLER_SHA256) { throw "Poppler's zip has SHA-256 $actual, and the workflow names $env:POPPLER_SHA256" }
-          $dir = Join-Path $env:RUNNER_TEMP 'poppler'
-          Expand-Archive -LiteralPath $zip -DestinationPath $dir
-          $bin = (Get-ChildItem -LiteralPath $dir -Recurse -Filter pdftoppm.exe | Select-Object -First 1).DirectoryName
-          if (-not $bin) { throw "Poppler's zip holds no pdftoppm.exe" }
-          Add-Content -Encoding utf8 -LiteralPath $env:GITHUB_PATH -Value $bin
-
       - name: Fetch Electron and its checksums
         run: |
           $dir = Join-Path $env:RUNNER_TEMP 'electron'
@@ -80,11 +72,8 @@ jobs:
             Invoke-WebRequest -MaximumRetryCount 3 -RetryIntervalSec 5 -Uri "$base/$name" -OutFile (Join-Path $dir $name)
           }
 
-      - name: Reset the demo
-        run: node tools/demo-reset "$env:RUNNER_TEMP\demo\matter"
-
       - name: Build the zip as the release does
-        run: node tools/build-portable "$env:RUNNER_TEMP\electron" "$env:RUNNER_TEMP\demo" "$env:RUNNER_TEMP\dist"
+        run: node tools/build-portable "$env:RUNNER_TEMP\electron" "$env:RUNNER_TEMP\dist"
 
       - name: Check the zip against its SHA256SUMS.txt
         run: |
@@ -105,8 +94,23 @@ jobs:
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.break_the_copy }}
         run: Remove-Item -LiteralPath (Join-Path $env:RUNNER_TEMP 'unzipped\resources\app\app\renderer\views.js') -ErrorAction Stop
 
+      - name: Install Poppler for the matter's reset
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'poppler.zip'
+          Invoke-WebRequest -MaximumRetryCount 3 -RetryIntervalSec 5 -Uri "https://github.com/oschwartz10612/poppler-windows/releases/download/v$env:POPPLER_VERSION/Release-$env:POPPLER_VERSION.zip" -OutFile $zip
+          $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLowerInvariant()
+          if ($actual -ne $env:POPPLER_SHA256) { throw "Poppler's zip has SHA-256 $actual, and the workflow names $env:POPPLER_SHA256" }
+          $dir = Join-Path $env:RUNNER_TEMP 'poppler'
+          Expand-Archive -LiteralPath $zip -DestinationPath $dir
+          $bin = (Get-ChildItem -LiteralPath $dir -Recurse -Filter pdftoppm.exe | Select-Object -First 1).DirectoryName
+          if (-not $bin) { throw "Poppler's zip holds no pdftoppm.exe" }
+          Add-Content -Encoding utf8 -LiteralPath $env:GITHUB_PATH -Value $bin
+
+      - name: Make the matter outside the zip
+        run: node tools/demo-reset "$env:RUNNER_TEMP\smoke-root\matter"
+
       - name: Run the app under net-watch and drive it
-        run: node tools/smoke-windows --exe "$env:RUNNER_TEMP\unzipped\Court Bundler.exe" --out "$env:RUNNER_TEMP\smoke"
+        run: node tools/smoke-windows --exe "$env:RUNNER_TEMP\unzipped\Court Bundler.exe" --out "$env:RUNNER_TEMP\smoke" --matter "$env:RUNNER_TEMP\smoke-root\matter"
 
       - name: Keep the screenshots and net-watch's summary
         if: ${{ always() }}

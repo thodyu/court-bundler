@@ -4,6 +4,8 @@
 // Electron or the zip: the messages over a socket, the waits, the checks of what the page shows, the
 // order of the steps against a stand-in page, the PATH the app is given and net-watch's command line.
 // The run itself, on the extracted zip, is the workflow's (.github/workflows/windows-smoke.yml).
+// The zip holds no demo (build issue 251), so the matter the run opens is given as an argument, made outside the
+// zip and outside the checkout, and the cases below hold the driver to taking it from there.
 // A stand-in socket and a stand-in page take the place of the app's, so these tests prove the
 // driver's own decisions and not that the app answers as the stand-in does. Where the driver and
 // the app must agree on words and ids, a test reads the app's own files for them.
@@ -22,6 +24,7 @@ const views = require('../../app/renderer/views');
 const { matches } = require('../../app/main/panel');
 const { PINS } = require('../../app/main/exe-pin');
 const { BANNER } = require('../../engine/time/rules');
+const { DEMO } = require('../../tools/lib/portable');
 
 const read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
 
@@ -244,15 +247,15 @@ test('the folder dialog step is red for each status line that is not the words t
     const { steps } = standIn(t, { openedStatus });
     const failed = await smoke.runSteps(steps).then(() => null, (e) => e);
     assert.ok(failed, `${what}: the drive passed`);
-    assert.ok(failed.message.startsWith('step "the folder dialog answered with the shipped demo matter" failed'), `${what}: ${failed.message}`);
+    assert.ok(failed.message.startsWith('step "the folder dialog answered with the matter given" failed'), `${what}: ${failed.message}`);
     assert.ok(failed.message.endsWith(`the status line reads ${JSON.stringify(openedStatus)} after the matter was opened, and not "Opened the matter matter."`), `${what}: ${failed.message}`);
   }
 });
 
 // The words the status line holds once the matter is open, and the line the drive gives when it reads others.
 test('openedWords names the folder of the matter as the Matter screen does and openedProblems names a status line that is not those words', () => {
-  assert.equal(smoke.openedWords('C:\\unzipped\\Court Bundler demo\\matter'), 'Opened the matter matter.');
-  assert.equal(smoke.openedWords('C:\\unzipped\\Court Bundler demo\\Demo Matter\\'), 'Opened the matter Demo Matter.');
+  assert.equal(smoke.openedWords('C:\\smoke-root\\matter'), 'Opened the matter matter.');
+  assert.equal(smoke.openedWords('C:\\smoke-root\\Demo Matter\\'), 'Opened the matter Demo Matter.');
   assert.equal(smoke.openedWords('C:/unzipped/Demo Matter'), 'Opened the matter Demo Matter.');
   const matter = 'C:\\unzipped\\Demo Matter';
   assert.deepEqual(smoke.openedProblems({ status: 'Opened the matter Demo Matter.' }, matter), []);
@@ -369,8 +372,10 @@ test('the driver refuses to start for each of its reasons, one at a time, and fo
   const folder = path.resolve('/work/unzipped');
   const exe = path.join(folder, 'Court Bundler.exe');
   const out = path.resolve('/work/smoke');
-  const held = new Map([[exe, 'file'], [path.join(folder, 'resources', 'app'), 'folder'], [path.join(folder, 'Court Bundler demo', 'matter'), 'folder']]);
-  const base = { platform: 'win32', exe, out, repo, stat: (p) => held.get(p) || null };
+  // The matter is made outside the zip and outside the checkout (build issue 251), so it lies beside both.
+  const matter = path.resolve('/work/smoke-root/matter');
+  const held = new Map([[exe, 'file'], [path.join(folder, 'resources', 'app'), 'folder'], [matter, 'folder']]);
+  const base = { platform: 'win32', exe, out, matter, repo, stat: (p) => held.get(p) || null };
   assert.equal(smoke.refusalFor(base), null);
   assert.match(smoke.refusalFor({ ...base, platform: 'linux' }), /runs on Windows only/);
   // An exe of another name that is a file, so that only its name is wrong.
@@ -382,19 +387,68 @@ test('the driver refuses to start for each of its reasons, one at a time, and fo
   const inside = path.join(repo, 'unzipped', 'Court Bundler.exe');
   assert.match(smoke.refusalFor({ ...base, exe: inside, stat: () => 'file' }), /lies inside the checkout/);
   assert.match(smoke.refusalFor({ ...base, stat: (p) => (p.endsWith('app') ? null : held.get(p) || null) }), /resources.app is not a folder/);
-  assert.match(smoke.refusalFor({ ...base, stat: (p) => (p.endsWith('matter') ? null : held.get(p) || null) }), /matter is not a folder/);
   assert.match(smoke.refusalFor({ ...base, stat: (p) => (p === out ? 'folder' : held.get(p) || null) }), /already exists/);
+});
+
+// Build issue 251: the matter is a folder that tools/demo-reset made before the app starts, so a path that is not one is refused.
+test('the driver refuses a matter that is not a folder whether it is missing or a file', () => {
+  const repo = path.resolve('/work/repo');
+  const folder = path.resolve('/work/unzipped');
+  const exe = path.join(folder, 'Court Bundler.exe');
+  const matter = path.resolve('/work/smoke-root/matter');
+  const base = { platform: 'win32', exe, out: path.resolve('/work/smoke'), matter, repo };
+  const held = (kind) => (p) => (p === exe ? 'file' : p === path.join(folder, 'resources', 'app') ? 'folder' : p === matter ? kind : null);
+  assert.equal(smoke.refusalFor({ ...base, stat: held('folder') }), null);
+  for (const kind of [null, 'file', 'other']) {
+    assert.equal(smoke.refusalFor({ ...base, stat: held(kind) }), `the matter folder ${matter} is not a folder, and the smoke test opens the matter it is given`, String(kind));
+  }
+});
+
+// Build issue 251: the matter is made outside the zip, by tools/demo-reset, and outside the checkout.
+test('the driver refuses a matter inside the extracted zip or inside the checkout and names which', () => {
+  const repo = path.resolve('/work/repo');
+  const folder = path.resolve('/work/unzipped');
+  const exe = path.join(folder, 'Court Bundler.exe');
+  const out = path.resolve('/work/smoke');
+  const base = (matter) => ({ platform: 'win32', exe, out, matter, repo, stat: (p) => (p === exe ? 'file' : p === path.join(folder, 'resources', 'app') || p === matter ? 'folder' : null) });
+  assert.equal(smoke.refusalFor(base(path.resolve('/work/smoke-root/matter'))), null);
+  for (const [what, matter] of [['inside the zip', path.join(folder, 'matter')], ['deep inside the zip', path.join(folder, 'Court Bundler demo', 'matter')], ['the extracted folder itself', folder]]) {
+    assert.match(smoke.refusalFor(base(matter)) || '', /^the matter folder .* lies inside the extracted zip .*, and the matter is made outside the zip$/, what);
+  }
+  for (const [what, matter] of [['inside the checkout', path.join(repo, 'matter')], ['the checkout itself', repo]]) {
+    assert.match(smoke.refusalFor(base(matter)) || '', /^the matter folder .* lies inside the checkout .*, so the run would write its output there$/, what);
+  }
+  // A folder whose name only starts with two dots is not above the zip's folder.
+  assert.match(smoke.refusalFor(base(path.join(folder, '..x'))) || '', /lies inside the extracted zip/);
+  // A matter beside the zip, with the zip's name for a prefix, is not inside it.
+  assert.equal(smoke.refusalFor(base(path.resolve('/work/unzipped-matter'))), null);
+});
+
+// Build issue 251: no release holds a demo, so an extracted zip that does is refused, whatever it is called and wherever the matter is.
+test('the driver refuses an extracted zip that holds Court Bundler demo as a file or as a folder and says no release holds one', () => {
+  const repo = path.resolve('/work/repo');
+  const folder = path.resolve('/work/unzipped');
+  const exe = path.join(folder, 'Court Bundler.exe');
+  const out = path.resolve('/work/smoke');
+  const matter = path.resolve('/work/smoke-root/matter');
+  const held = (extra) => (p) => (p === exe ? 'file' : p === path.join(folder, 'resources', 'app') || p === matter ? 'folder' : p === path.join(folder, DEMO) ? extra : null);
+  const base = { platform: 'win32', exe, out, matter, repo };
+  assert.equal(smoke.refusalFor({ ...base, stat: held(null) }), null);
+  for (const kind of ['folder', 'file', 'other']) {
+    assert.equal(smoke.refusalFor({ ...base, stat: held(kind) }), `${path.join(folder, DEMO)} is in the extracted zip, and no release holds a demo`, kind);
+  }
 });
 
 test('run on a PC that is not Windows, the command refuses at once with exit 2, and with no argument or a wrong one it prints its usage', { skip: process.platform === 'win32' && 'the command starts the app on Windows, so only a PC that is not Windows can see it refuse' }, () => {
   const run = (args) => spawnSync(process.execPath, [path.join(root, 'tools', 'smoke-windows'), ...args], { encoding: 'utf8' });
-  let r = run(['--exe', '/x/Court Bundler.exe', '--out', '/x/out']);
+  let r = run(['--exe', '/x/Court Bundler.exe', '--out', '/x/out', '--matter', '/y/matter']);
   assert.equal(r.status, 2, r.stderr);
   assert.match(r.stderr, /smoke-windows: this runs on Windows only/);
-  for (const args of [[], ['--exe', 'a'], ['--bad'], ['--exe', '--out', 'b']]) {
+  // The old call, with no matter, is a usage error that says so, so a script from before build issue 251 learns it here.
+  for (const args of [[], ['--exe', 'a'], ['--bad'], ['--exe', '--out', 'b'], ['--exe', 'a', '--out', 'b'], ['--exe', 'a', '--out', 'b', '--matter']]) {
     r = run(args);
     assert.equal(r.status, 2, args.join(' '));
-    assert.match(r.stderr, /usage: node tools\/smoke-windows/);
+    assert.match(r.stderr, /usage: node tools\/smoke-windows --exe <extracted folder>\\Court Bundler\.exe --out <new folder> --matter <matter folder>/);
   }
 });
 
@@ -478,6 +532,18 @@ test("the driver holds the running exe's hash to the pin's hash of the built Cou
   assert.deepEqual(driver.match(/pin\.\w*Sha256|PINS\.electron/g), null, 'no other hash of the pin is read');
 });
 
+// Build issue 251: the matter comes from the argument. The driver names no folder of the zip for it.
+test('the driver takes the matter from its argument outside the zip and names no demo folder of the zip', () => {
+  // The driver's comments say the zip holds no demo, so its code alone is read for the folder's name.
+  const driver = read('tools/smoke-windows').split('\n').filter((l) => !l.trim().startsWith('//')).join('\n');
+  assert.match(driver, /^ {2}const matter = path\.resolve\(given\.matter\);$/m);
+  assert.match(driver, /smoke\.refusalFor\(\{ platform: process\.platform, exe, out, matter, repo: REPO, stat \}\)/);
+  assert.match(driver, /smoke\.driveSteps\(\{ \.\.\.driver, matter, outputDir: path\.join\(matter, OUTPUT\)/);
+  assert.doesNotMatch(driver, /Court Bundler demo/);
+  assert.doesNotMatch(driver, /path\.join\(folder, '[^']*', 'matter'\)/, 'no matter is read from a folder of the zip');
+  assert.ok(!read('tools/lib/smoke.js').includes("'Court Bundler demo'"), 'the folder of the old demo is named once, in tools/lib/portable.js');
+});
+
 test("the driver gives the closing its own call for the inspector's client and none of it in the call for the page's client", () => {
   const driver = read('tools/smoke-windows');
   assert.match(driver, /^ {4}closeInspector: \(\) => inspector && inspector\.close\(\),$/m);
@@ -491,24 +557,38 @@ test('freePorts gives two different positive whole ports', async () => {
   assert.ok(Number.isInteger(a) && Number.isInteger(b) && a > 0 && b > 0 && a !== b);
 });
 
+test('tools/smoke-windows with no matter is a usage error that names --matter', { skip: process.platform === 'win32' && 'the command starts the app on Windows, so only a PC that is not Windows can see it refuse' }, () => {
+  const r = spawnSync(process.execPath, [path.join(root, 'tools', 'smoke-windows'), '--exe', '/x/Court Bundler.exe', '--out', '/x/out'], { encoding: 'utf8' });
+  assert.equal(r.status, 2, r.stderr);
+  assert.equal(r.stderr, 'smoke-windows: name --exe, --out and --matter\nusage: node tools/smoke-windows --exe <extracted folder>\\Court Bundler.exe --out <new folder> --matter <matter folder>\n');
+  assert.equal(r.stdout, '');
+});
+
 // ---- the arguments, the closing of the run and the exit code ----
 
-test('parseArgs gives --exe and --out in either order, and refuses an unknown name, a missing value, a value that is a flag and a missing flag', () => {
-  assert.deepEqual(smoke.parseArgs(['--exe', 'a', '--out', 'b']), { exe: 'a', out: 'b' });
-  assert.deepEqual(smoke.parseArgs(['--out', 'b', '--exe', 'a']), { exe: 'a', out: 'b' });
+test('parseArgs gives --exe and --out and --matter in any order and refuses an unknown name or a missing value or a value that is a flag or a name given twice or a missing flag', () => {
+  assert.deepEqual(smoke.parseArgs(['--exe', 'a', '--out', 'b', '--matter', 'c']), { exe: 'a', out: 'b', matter: 'c' });
+  assert.deepEqual(smoke.parseArgs(['--out', 'b', '--exe', 'a', '--matter', 'c']), { exe: 'a', out: 'b', matter: 'c' });
+  assert.deepEqual(smoke.parseArgs(['--matter', 'c', '--out', 'b', '--exe', 'a']), { exe: 'a', out: 'b', matter: 'c' });
   const refused = [
     [['--bad', 'x'], /unknown argument --bad/],
     [['--exe', 'a', '--bad'], /unknown argument --bad/],
     [['--exe'], /--exe needs a value/],
     [['--exe', 'a', '--out'], /--out needs a value/],
-    [['--exe', '', '--out', 'b'], /--exe needs a value/],
-    [['--exe', '--out', 'b'], /--exe needs a value/],
-    [['--exe', 'a', '--out', '--exe'], /--out needs a value/],
-    [['--exe', 'a', '--exe', 'b', '--out', 'c'], /--exe is given twice/],
-    [['--out', 'a', '--exe', 'b', '--out', 'c'], /--out is given twice/],
-    [['--exe', 'a'], /name --exe and --out/],
-    [['--out', 'b'], /name --exe and --out/],
-    [[], /name --exe and --out/],
+    [['--exe', 'a', '--out', 'b', '--matter'], /--matter needs a value/],
+    [['--exe', '', '--out', 'b', '--matter', 'c'], /--exe needs a value/],
+    [['--exe', 'a', '--out', 'b', '--matter', ''], /--matter needs a value/],
+    [['--exe', '--out', 'b', '--matter', 'c'], /--exe needs a value/],
+    [['--exe', 'a', '--out', '--exe', '--matter', 'c'], /--out needs a value/],
+    [['--exe', 'a', '--out', 'b', '--matter', '--exe'], /--matter needs a value/],
+    [['--exe', 'a', '--exe', 'b', '--out', 'c', '--matter', 'd'], /--exe is given twice/],
+    [['--out', 'a', '--exe', 'b', '--out', 'c', '--matter', 'd'], /--out is given twice/],
+    [['--exe', 'a', '--out', 'b', '--matter', 'c', '--matter', 'd'], /--matter is given twice/],
+    [['--exe', 'a', '--out', 'b'], /name --exe, --out and --matter/],
+    [['--exe', 'a', '--matter', 'c'], /name --exe, --out and --matter/],
+    [['--out', 'b', '--matter', 'c'], /name --exe, --out and --matter/],
+    [['--exe', 'a'], /name --exe, --out and --matter/],
+    [[], /name --exe, --out and --matter/],
   ];
   for (const [args, message] of refused) assert.throws(() => smoke.parseArgs(args), (e) => e instanceof smoke.SmokeError && message.test(e.message), args.join(' '));
 });
@@ -867,7 +947,7 @@ function standIn(t, what = {}) {
   };
   // Each wait has a clock of its own that moves only as it waits, so a wait that never comes true ends at once.
   const wait = (read, test, options) => smoke.waitFor(read, test, { ...options, ...clock(), timeoutMs: 300, everyMs: 1 });
-  return { state, steps: smoke.driveSteps({ page, main, matter: 'C:\\unzipped\\Court Bundler demo\\matter', outputDir, expect: EXPECT, expectBanner: BANNER, wait }) };
+  return { state, steps: smoke.driveSteps({ page, main, matter: 'C:\\smoke-root\\matter', outputDir, expect: EXPECT, expectBanner: BANNER, wait }) };
 }
 
 test('the drive goes from the first screen to the data panel in its five steps, pressing what a person presses and nothing it need not', async (t) => {
@@ -903,7 +983,7 @@ test('every id the drive reads or presses, written as getElementById, pairs or t
   assert.ok(ids.size > 15);
   for (const id of ids) assert.ok(html.includes(`id="${id}"`), `index.html has no id ${id}`);
   const dialog = state.mainExpressions.find((e) => e.includes('showOpenDialog'));
-  assert.ok(dialog.includes('"C:\\\\unzipped\\\\Court Bundler demo\\\\matter"') && dialog.includes(smoke.MAIN_ELECTRON));
+  assert.ok(dialog.includes('"C:\\\\smoke-root\\\\matter"') && dialog.includes(smoke.MAIN_ELECTRON));
   assert.ok(smoke.QUIT.endsWith('.app.quit()'));
 });
 
@@ -951,7 +1031,7 @@ test('each fault of the drive turns the step that meets it red, and the run stop
     ['the PDF window does not open', { noPdfWindow: true }, 'the check report', /the PDF window on the debugging port did not come true/],
     ['the status line says another file is shown in the PDF window', { shownStatus: 'Agreed bundle.pdf is shown in the PDF window.' }, 'the check report', /the status line reads "Agreed bundle\.pdf is shown in the PDF window\.", and the report is Check report\.pdf/],
     ['the PDF window shows another file than the report', { windowUrl: 'app://pdf/b1/Agreed%20bundle.pdf' }, 'the check report', /the PDF window's address is "app:\/\/pdf\/b1\/Agreed%20bundle\.pdf", and the report is Check report\.pdf/],
-    ['the saved inputs never list state-agreed', { savedInputs: ['state-disputed'] }, 'the folder dialog', /the saved inputs of the demo matter's bundle screen did not come true within 300 ms/],
+    ['the saved inputs never list state-agreed', { savedInputs: ['state-disputed'] }, 'the folder dialog', /the saved inputs of the matter's bundle screen did not come true within 300 ms/],
     ['the list of saved inputs holds no state-agreed when it is pressed', { noPress: true }, 'a bundle built', /the list of saved inputs of the bundle screen holds no state-agreed to press/],
     ['the bundle screen lists no documents', { rows: { 'bundle-documents': 0 } }, 'a bundle built', /the bundle's documents filling did not come true within 300 ms/],
     ['the status line never says the bundle is built', { bundleStatus: 'Building the bundle.' }, 'a bundle built', /the bundle built did not come true within 300 ms/],

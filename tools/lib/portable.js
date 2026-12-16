@@ -7,22 +7,24 @@
 // (exe-icon.js, build issue 233), so File Explorer shows the Court Bundler mark on the file, and it
 // checks the exe it made against the pin's courtBundlerExeSha256, the hash app/main/panel.js holds
 // the running Court Bundler.exe to. It changes nothing else of Electron's. It copies the files the app
-// needs at run time into resources/app, where Electron looks for an app, and a demo root made by
-// tools/demo-reset in as Court Bundler demo. Then it writes Court Bundler <version> Windows.zip and
-// SHA256SUMS.txt in the output folder. Nothing is downloaded, and no system zip tool is called.
+// needs at run time into resources/app, where Electron looks for an app, and nothing else: the zip holds
+// the app, Electron and its licence files only, and no demo (build issue 251). Then it writes
+// Court Bundler <version> Windows.zip and SHA256SUMS.txt in the output folder. Nothing is downloaded,
+// and no system zip tool is called.
 
 const fs = require('node:fs');
 const path = require('node:path');
 const Module = require('node:module');
 const { checkElectron, sha256, PIN_COMMAND } = require('./electron');
 const { safeRelativePath, writeZip, zipEntry } = require('./zip');
-const { MARKER } = require('./demo-reset');
 const { ICON } = require('./icon');
 const { ExeIconError, writeExeIcon } = require('./exe-icon');
 const { BUILT_EXE: EXE, PINS } = require('../../app/main/exe-pin');
 
 const REPO = path.join(__dirname, '..', '..');
 const APP = 'resources/app';
+// The folder that earlier zips held a demo in. No release holds it now (build issue 251), so the build refuses an
+// Electron zip that does, and the Windows smoke test refuses an extracted zip that does (tools/lib/smoke.js).
 const DEMO = 'Court Bundler demo';
 const SUMS = 'SHA256SUMS.txt';
 const zipName = (version) => `Court Bundler ${version} Windows.zip`;
@@ -189,16 +191,6 @@ function readPin(pinPath) {
   return fields;
 }
 
-// The demo root's files and folders. Refused unless it is a folder and one of its files is
-// demo-reset's marker.
-function demoFiles(demoRoot) {
-  const stat = fs.lstatSync(demoRoot, { throwIfNoEntry: false });
-  if (!stat || !stat.isDirectory()) refuse(`the demo root ${demoRoot} is not a folder`);
-  const list = listTree(demoRoot, { what: 'the demo root' });
-  if (!list.some((rel) => path.posix.basename(rel) === MARKER)) refuse(`the demo root ${demoRoot} holds no ${MARKER}, so it is not one tools/demo-reset made`);
-  return list;
-}
-
 // Copies the app list from root into appDir. Refused when an entry is missing.
 function copyApp(root, appDir) {
   for (const entry of APP_FILES) {
@@ -248,21 +240,19 @@ function withIcon(electronExe, root) {
   }
 }
 
-// Builds the zip. electronFolder holds the hand-saved Electron zip and SHASUMS256.txt, demoRoot is
-// a demo root made by tools/demo-reset, and output a folder that does not exist yet. root is the
-// repository, and pinPath the pin the Electron zip, electron.exe and the Court Bundler.exe made from
-// it are checked against. A refusal
+// Builds the zip. electronFolder holds the hand-saved Electron zip and SHASUMS256.txt, and output a
+// folder that does not exist yet. root is the repository, and pinPath the pin the Electron zip,
+// electron.exe and the Court Bundler.exe made from it are checked against. A refusal
 // throws a BuildError, ElectronCheckError or ZipError of one line. On any error after the output
 // folder is made, the build removes it, and each folder above it that the build made for it, so
 // long as that folder is empty once what is below it is gone. Returns what it wrote, and the files
 // the require check did not read. exeSha256 is the hash of Court Bundler.exe as built, and
 // electronExeSha256 that of the electron.exe it was made from.
-function buildPortable({ electronFolder, demoRoot, output, root = REPO, pinPath = path.join(root, 'tools', 'electron-pin.json') }) {
+function buildPortable({ electronFolder, output, root = REPO, pinPath = path.join(root, 'tools', 'electron-pin.json') }) {
   const out = path.resolve(output);
   if (fs.lstatSync(out, { throwIfNoEntry: false })) refuse(`the output folder ${out} already exists. Name a new one.`);
   const version = appVersion(root);
   const pin = readPin(pinPath);
-  const demo = demoFiles(path.resolve(demoRoot));
 
   // The first folder above out that the build makes, or undefined when out's parent was there.
   const firstMade = fs.mkdirSync(path.dirname(out), { recursive: true });
@@ -272,9 +262,10 @@ function buildPortable({ electronFolder, demoRoot, output, root = REPO, pinPath 
     const unpacked = path.join(stage, 'electron');
     const found = checkElectron({ folder: path.resolve(electronFolder), version: pin.version, dest: unpacked, pinPath: path.join(stage, 'electron-pin.json'), icon: null });
     if (found.zipSha256 !== pin.zipSha256) refuse(`${found.zipName} has SHA-256 ${found.zipSha256}, and the pin in ${pinPath} names ${pin.zipSha256}`);
-    for (const added of [EXE, APP, DEMO]) {
+    for (const added of [EXE, APP]) {
       if (fs.lstatSync(path.join(unpacked, added), { throwIfNoEntry: false })) refuse(`the Electron zip already holds ${added}, which the build adds`);
     }
+    if (fs.lstatSync(path.join(unpacked, DEMO), { throwIfNoEntry: false })) refuse(`the Electron zip holds ${DEMO}, and no release holds a demo`);
     // Electron's published hash is checked first, on electron.exe as it came, so a changed Electron
     // download is refused here, before the icon is written (build issue 233, ruling 2).
     const electronExe = fs.readFileSync(path.join(unpacked, 'electron.exe'));
@@ -292,7 +283,6 @@ function buildPortable({ electronFolder, demoRoot, output, root = REPO, pinPath 
     copyApp(root, appDir);
     const { problems, unread } = traceRequires(appDir);
     if (problems.length) refuse(`${APP} fails the require check at ${problems.length} ${problems.length === 1 ? 'place' : 'places'}, the first ${problems[0]}`);
-    copyTree(path.resolve(demoRoot), path.join(unpacked, DEMO), demo);
 
     const zipPath = path.join(out, zipName(version));
     const fd = fs.openSync(zipPath, 'wx');

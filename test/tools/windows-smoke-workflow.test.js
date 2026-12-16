@@ -92,11 +92,12 @@ function buildProblems(t) {
   const out = [];
   const wanted = [
     [`ELECTRON_VERSION: "${pin.version}"`, "fetches the pinned version of Electron, from tools/electron-pin.json"],
-    ['node tools/demo-reset "$env:RUNNER_TEMP\\demo\\matter"', 'resets the demo with tools/demo-reset'],
-    ['node tools/build-portable "$env:RUNNER_TEMP\\electron" "$env:RUNNER_TEMP\\demo" "$env:RUNNER_TEMP\\dist"', 'builds with tools/build-portable on the Electron folder and the demo root'],
+    ['node tools/demo-reset "$env:RUNNER_TEMP\\smoke-root\\matter"', 'makes the matter with tools/demo-reset'],
+    ['node tools/build-portable "$env:RUNNER_TEMP\\electron" "$env:RUNNER_TEMP\\dist"', 'builds with tools/build-portable on the Electron folder and the output folder, with no demo root'],
     ['electron-v$env:ELECTRON_VERSION-win32-x64.zip', "fetches Electron's zip"],
     ["'SHASUMS256.txt'", "fetches Electron's SHASUMS256.txt"],
     ['node tools/smoke-windows --exe "$env:RUNNER_TEMP\\unzipped\\Court Bundler.exe"', 'runs the driver on the extracted exe'],
+    ['--matter "$env:RUNNER_TEMP\\smoke-root\\matter"', 'gives the driver the matter that tools/demo-reset made, in a folder of the runner temp'],
     ["Join-Path $env:RUNNER_TEMP 'unzipped'", 'extracts into a folder of the runner temp, outside the checkout'],
     ['if ($actual -ne $expected) { throw', 'checks the zip against its SHA256SUMS.txt'],
     ['if ($actual -ne $env:POPPLER_SHA256) { throw', 'checks the Poppler zip against its SHA-256'],
@@ -107,12 +108,32 @@ function buildProblems(t) {
     ['Add-Content -Encoding utf8 -LiteralPath $env:GITHUB_ENV -Value "ZIP=$zip"', 'hands the checked zip to the later steps'],
   ];
   for (const [words, what] of wanted) if (!t.includes(words)) out.push(`it no longer ${what}`);
-  const names = ['Reset the demo', 'Build the zip as the release does', 'Check the zip against its SHA256SUMS.txt', 'Extract the zip into a folder outside the checkout', 'Break the copy, so the job must fail', 'Run the app under net-watch and drive it'];
+  const names = ['Build the zip as the release does', 'Check the zip against its SHA256SUMS.txt', 'Extract the zip into a folder outside the checkout', 'Break the copy, so the job must fail', "Install Poppler for the matter's reset", 'Make the matter outside the zip', 'Run the app under net-watch and drive it'];
   const at = names.map((name) => t.indexOf(`- name: ${name}`));
   if (!at.every((a, i) => a > 0 && (i === 0 || a > at[i - 1]))) out.push(`the steps are missing or out of order: ${at}`);
   if (t.includes('GITHUB_WORKSPACE')) out.push('it names the checkout as a place to extract into');
   const kept = t.slice(t.indexOf('- name: Keep the screenshots'));
   if (!(kept.includes('if: ${{ always() }}') && kept.includes('actions/upload-artifact@') && kept.includes('path: ${{ runner.temp }}\\smoke'))) out.push('the screenshots and the summary are not kept when the run fails');
+  return out;
+}
+
+// Build issue 251: the zip holds no demo, so the matter the smoke test opens is made outside it. tools/demo-reset makes it in a
+// folder of the runner's temp folder, and tools/smoke-windows is given that same folder as --matter. The build is given the Electron
+// folder and the output folder and no demo root, and the run is given the zip's folder only as --exe, never as the matter.
+function matterProblems(t) {
+  const out = [];
+  const made = [...t.matchAll(/node tools\/demo-reset "([^"]*)"/g)].map((m) => m[1]);
+  const given = [...t.matchAll(/--matter "([^"]*)"/g)].map((m) => m[1]);
+  if (made.length !== 1) out.push(`${made.length} runs of tools/demo-reset, and the job needs one`);
+  if (given.length !== 1) out.push(`${given.length} runs of tools/smoke-windows give a --matter, and the job needs one`);
+  if (made.length === 1 && given.length === 1 && made[0] !== given[0]) out.push(`tools/demo-reset makes ${made[0]}, and tools/smoke-windows opens ${given[0]}`);
+  for (const folder of [...made, ...given]) {
+    if (!/^\$env:RUNNER_TEMP\\[^\\]+\\matter$/.test(folder)) out.push(`the matter folder ${folder} is not a matter in a folder of the runner's temp folder`);
+    if (/^\$env:RUNNER_TEMP\\(unzipped|dist|electron|smoke)\\/.test(folder)) out.push(`the matter folder ${folder} is inside the zip's folder, the build's or the run's`);
+  }
+  const builds = [...t.matchAll(/node tools\/build-portable (.*)$/gm)].map((m) => m[1]);
+  if (builds.length !== 1 || !/^"[^"]*" "[^"]*"$/.test(builds[0])) out.push(`tools/build-portable is run ${builds.length} times, and with the arguments ${JSON.stringify(builds)}, where it takes the Electron folder and the output folder`);
+  if (/RUNNER_TEMP\\demo\b/.test(t)) out.push('a folder named demo of the runner temp folder is still named');
   return out;
 }
 
@@ -220,19 +241,6 @@ const ALLOWED = [
     '      - name: Install from the lockfile',
     '        run: npm ci --ignore-scripts --omit=optional',
   ]],
-  ["Install Poppler for the demo's reset", [
-    "      - name: Install Poppler for the demo's reset",
-    '        run: |',
-    "          $zip = Join-Path $env:RUNNER_TEMP 'poppler.zip'",
-    '          Invoke-WebRequest -MaximumRetryCount 3 -RetryIntervalSec 5 -Uri "https://github.com/oschwartz10612/poppler-windows/releases/download/v$env:POPPLER_VERSION/Release-$env:POPPLER_VERSION.zip" -OutFile $zip',
-    '          $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLowerInvariant()',
-    '          if ($actual -ne $env:POPPLER_SHA256) { throw "Poppler\'s zip has SHA-256 $actual, and the workflow names $env:POPPLER_SHA256" }',
-    "          $dir = Join-Path $env:RUNNER_TEMP 'poppler'",
-    '          Expand-Archive -LiteralPath $zip -DestinationPath $dir',
-    '          $bin = (Get-ChildItem -LiteralPath $dir -Recurse -Filter pdftoppm.exe | Select-Object -First 1).DirectoryName',
-    '          if (-not $bin) { throw "Poppler\'s zip holds no pdftoppm.exe" }',
-    '          Add-Content -Encoding utf8 -LiteralPath $env:GITHUB_PATH -Value $bin',
-  ]],
   ['Fetch Electron and its checksums', [
     '      - name: Fetch Electron and its checksums',
     '        run: |',
@@ -243,13 +251,9 @@ const ALLOWED = [
     '            Invoke-WebRequest -MaximumRetryCount 3 -RetryIntervalSec 5 -Uri "$base/$name" -OutFile (Join-Path $dir $name)',
     '          }',
   ]],
-  ['Reset the demo', [
-    '      - name: Reset the demo',
-    '        run: node tools/demo-reset "$env:RUNNER_TEMP\\demo\\matter"',
-  ]],
   ['Build the zip as the release does', [
     '      - name: Build the zip as the release does',
-    '        run: node tools/build-portable "$env:RUNNER_TEMP\\electron" "$env:RUNNER_TEMP\\demo" "$env:RUNNER_TEMP\\dist"',
+    '        run: node tools/build-portable "$env:RUNNER_TEMP\\electron" "$env:RUNNER_TEMP\\dist"',
   ]],
   ['Check the zip against its SHA256SUMS.txt', [
     '      - name: Check the zip against its SHA256SUMS.txt',
@@ -273,9 +277,26 @@ const ALLOWED = [
     "        if: ${{ github.event_name == 'workflow_dispatch' && inputs.break_the_copy }}",
     "        run: Remove-Item -LiteralPath (Join-Path $env:RUNNER_TEMP 'unzipped\\resources\\app\\app\\renderer\\views.js') -ErrorAction Stop",
   ]],
+  ["Install Poppler for the matter's reset", [
+    "      - name: Install Poppler for the matter's reset",
+    '        run: |',
+    "          $zip = Join-Path $env:RUNNER_TEMP 'poppler.zip'",
+    '          Invoke-WebRequest -MaximumRetryCount 3 -RetryIntervalSec 5 -Uri "https://github.com/oschwartz10612/poppler-windows/releases/download/v$env:POPPLER_VERSION/Release-$env:POPPLER_VERSION.zip" -OutFile $zip',
+    '          $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLowerInvariant()',
+    '          if ($actual -ne $env:POPPLER_SHA256) { throw "Poppler\'s zip has SHA-256 $actual, and the workflow names $env:POPPLER_SHA256" }',
+    "          $dir = Join-Path $env:RUNNER_TEMP 'poppler'",
+    '          Expand-Archive -LiteralPath $zip -DestinationPath $dir',
+    '          $bin = (Get-ChildItem -LiteralPath $dir -Recurse -Filter pdftoppm.exe | Select-Object -First 1).DirectoryName',
+    '          if (-not $bin) { throw "Poppler\'s zip holds no pdftoppm.exe" }',
+    '          Add-Content -Encoding utf8 -LiteralPath $env:GITHUB_PATH -Value $bin',
+  ]],
+  ['Make the matter outside the zip', [
+    '      - name: Make the matter outside the zip',
+    '        run: node tools/demo-reset "$env:RUNNER_TEMP\\smoke-root\\matter"',
+  ]],
   ['Run the app under net-watch and drive it', [
     '      - name: Run the app under net-watch and drive it',
-    '        run: node tools/smoke-windows --exe "$env:RUNNER_TEMP\\unzipped\\Court Bundler.exe" --out "$env:RUNNER_TEMP\\smoke"',
+    '        run: node tools/smoke-windows --exe "$env:RUNNER_TEMP\\unzipped\\Court Bundler.exe" --out "$env:RUNNER_TEMP\\smoke" --matter "$env:RUNNER_TEMP\\smoke-root\\matter"',
   ]],
   ["Keep the screenshots and net-watch's summary", [
     "      - name: Keep the screenshots and net-watch's summary",
@@ -324,9 +345,9 @@ function allowListProblems(t) {
 const UNPACKS = [
   {
     zip: 'the Poppler zip',
-    step: "Install Poppler for the demo's reset",
+    step: "Install Poppler for the matter's reset",
     command: 'Expand-Archive -LiteralPath $zip -DestinationPath $dir',
-    checkStep: "Install Poppler for the demo's reset",
+    checkStep: "Install Poppler for the matter's reset",
     check: 'if ($actual -ne $env:POPPLER_SHA256) { throw',
     tooEarly: 'the Poppler step unpacks the zip before it checks its SHA-256',
   },
@@ -365,7 +386,7 @@ function unpackProblems(t) {
   return out;
 }
 
-const SOUND = [triggerProblems, limitProblems, pinProblems, inputProblems, buildProblems, sumsProblems, unpackProblems, allowListProblems];
+const SOUND = [triggerProblems, limitProblems, pinProblems, inputProblems, buildProblems, matterProblems, sumsProblems, unpackProblems, allowListProblems];
 
 test('the workflow keeps each of the rulings: its triggers, its limit, its pins, its input, its build, its unpackings and its allow-list', () => {
   for (const check of SOUND) assert.deepEqual(check(text), [], check.name);
@@ -424,13 +445,13 @@ const BROKEN = [
     ['', "      - name: Extract the zip into a folder outside the checkout\n        run: Expand-Archive -LiteralPath $env:ZIP -DestinationPath (Join-Path $env:RUNNER_TEMP 'unzipped')\n\n      - name: Check the zip against its SHA256SUMS.txt\n"],
     /the app zip is unpacked before it is checked against SHA256SUMS\.txt/],
   ["a new step before Poppler's that downloads its zip and unpacks it before any hash check (build issue 152)", allowListProblems,
-    "      - name: Install Poppler for the demo's reset\n",
-    "      - name: Fetch and unpack Poppler early\n        run: |\n          $zip = Join-Path $env:RUNNER_TEMP 'early.zip'\n          Invoke-WebRequest -Uri \"https://github.com/oschwartz10612/poppler-windows/releases/download/v$env:POPPLER_VERSION/Release-$env:POPPLER_VERSION.zip\" -OutFile $zip\n          Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $env:RUNNER_TEMP 'early')\n\n      - name: Install Poppler for the demo's reset\n",
+    "      - name: Install Poppler for the matter's reset\n",
+    "      - name: Fetch and unpack Poppler early\n        run: |\n          $zip = Join-Path $env:RUNNER_TEMP 'early.zip'\n          Invoke-WebRequest -Uri \"https://github.com/oschwartz10612/poppler-windows/releases/download/v$env:POPPLER_VERSION/Release-$env:POPPLER_VERSION.zip\" -OutFile $zip\n          Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $env:RUNNER_TEMP 'early')\n\n      - name: Install Poppler for the matter's reset\n",
     /a line outside the allow-list, in the step "Fetch and unpack Poppler early": Expand-Archive -LiteralPath \$zip/],
   ['an unpack by tar before the Poppler zip has its hash checked (build issue 152)', allowListProblems,
     '-OutFile $zip\n',
     '-OutFile $zip\n          tar -xf $zip -C $env:RUNNER_TEMP\n',
-    /a line outside the allow-list, in the step "Install Poppler for the demo's reset": tar -xf/],
+    /a line outside the allow-list, in the step "Install Poppler for the matter's reset": tar -xf/],
   ["an Expand-Archive of the app zip inside its check step, before the hash (build issue 152)", allowListProblems,
     '          $zip = Join-Path $dist $Matches[2]\n',
     "          $zip = Join-Path $dist $Matches[2]\n          Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $env:RUNNER_TEMP 'unzipped')\n",
@@ -462,34 +483,46 @@ const BROKEN = [
     '& (Get-Command Expand-Arch*) -LiteralPath $zip -DestinationPath early',
     `pwsh -c "& ('Expand-' + 'Archive') $zip early"`,
     `python -I -c "import shutil; shutil.unpack_archive('p.zip')"`,
-  ].map((line) => [`the line ${line} added before the Poppler hash check`, allowListProblems, '-OutFile $zip\n', `-OutFile $zip\n          ${line}\n`, new RegExp(`a line outside the allow-list, in the step "Install Poppler for the demo's reset": ${line.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`)]),
+  ].map((line) => [`the line ${line} added before the Poppler hash check`, allowListProblems, '-OutFile $zip\n', `-OutFile $zip\n          ${line}\n`, new RegExp(`a line outside the allow-list, in the step "Install Poppler for the matter's reset": ${line.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`)]),
   // Each way a line of the workflow can differ from ALLOWED.
   ["a line added to the job's own keys", allowListProblems, '    timeout-minutes: 30\n', '    timeout-minutes: 30\n    continue-on-error: true\n', /a line outside the allow-list, in the step "\(before the first step\)": continue-on-error: true/],
   ['a line removed from a step', allowListProblems, '          persist-credentials: false\n', '', /a line of the allow-list that is not in the step "step 1": persist-credentials: false/],
   ['a line with another indent', allowListProblems, '    runs-on: windows-latest\n', '     runs-on: windows-latest\n', /a line outside the allow-list, in the step "\(before the first step\)": runs-on: windows-latest/],
   ['a line moved to another step', allowListProblems,
-    ['        run: node tools/demo-reset "$env:RUNNER_TEMP\\demo\\matter"\n', '      - name: Build the zip as the release does\n'],
-    ['', '      - name: Build the zip as the release does\n        run: node tools/demo-reset "$env:RUNNER_TEMP\\demo\\matter"\n'],
+    ['        run: node tools/demo-reset "$env:RUNNER_TEMP\\smoke-root\\matter"\n', '      - name: Build the zip as the release does\n'],
+    ['', '      - name: Build the zip as the release does\n        run: node tools/demo-reset "$env:RUNNER_TEMP\\smoke-root\\matter"\n'],
     /a line outside the allow-list, in the step "Build the zip as the release does": run: node tools\/demo-reset/],
   ["a line moved above another within its own step: the Poppler download above the line that sets $zip", allowListProblems,
     ["          $zip = Join-Path $env:RUNNER_TEMP 'poppler.zip'\n", '-OutFile $zip\n'],
     ['', "-OutFile $zip\n          $zip = Join-Path $env:RUNNER_TEMP 'poppler.zip'\n"],
-    /the lines of the step "Install Poppler for the demo's reset" are not in the allow-list's order, the first difference at line 3 of 11: Invoke-WebRequest.* where the allow-list has \$zip = Join-Path/],
+    /the lines of the step "Install Poppler for the matter's reset" are not in the allow-list's order, the first difference at line 3 of 11: Invoke-WebRequest.* where the allow-list has \$zip = Join-Path/],
   ['a #Requires line as the first line of a run block', allowListProblems,
     "        run: |\n          $zip = Join-Path $env:RUNNER_TEMP 'poppler.zip'\n",
     "        run: |\n          #Requires -Version 7\n          $zip = Join-Path $env:RUNNER_TEMP 'poppler.zip'\n",
-    /a line outside the allow-list, in the step "Install Poppler for the demo's reset": #Requires -Version 7/],
+    /a line outside the allow-list, in the step "Install Poppler for the matter's reset": #Requires -Version 7/],
   ['a #requires line in lower case, which PowerShell reads as well', allowListProblems,
     "        run: |\n          $zip = Join-Path $env:RUNNER_TEMP 'poppler.zip'\n",
     "        run: |\n          #requires -Modules Microsoft.PowerShell.Archive\n          $zip = Join-Path $env:RUNNER_TEMP 'poppler.zip'\n",
-    /a line outside the allow-list, in the step "Install Poppler for the demo's reset": #requires -Modules/],
+    /a line outside the allow-list, in the step "Install Poppler for the matter's reset": #requires -Modules/],
   ['a step repeated under its own name', allowListProblems,
-    '      - name: Reset the demo\n        run: node tools/demo-reset "$env:RUNNER_TEMP\\demo\\matter"\n',
-    '      - name: Reset the demo\n        run: node tools/demo-reset "$env:RUNNER_TEMP\\demo\\matter"\n\n      - name: Reset the demo\n        run: node tools/demo-reset "$env:RUNNER_TEMP\\demo\\matter"\n',
-    /a second step named "Reset the demo"/],
-  ['a listed line twice in its step', allowListProblems, '          Add-Content -Encoding utf8 -LiteralPath $env:GITHUB_PATH -Value $bin\n', '          Add-Content -Encoding utf8 -LiteralPath $env:GITHUB_PATH -Value $bin\n          Add-Content -Encoding utf8 -LiteralPath $env:GITHUB_PATH -Value $bin\n', /a line outside the allow-list, in the step "Install Poppler for the demo's reset": Add-Content/],
-  ['a step removed', allowListProblems, '      - name: Reset the demo\n        run: node tools/demo-reset "$env:RUNNER_TEMP\\demo\\matter"\n\n', '', /the allow-list has a step "Reset the demo" that the workflow does not/],
+    '      - name: Make the matter outside the zip\n        run: node tools/demo-reset "$env:RUNNER_TEMP\\smoke-root\\matter"\n',
+    '      - name: Make the matter outside the zip\n        run: node tools/demo-reset "$env:RUNNER_TEMP\\smoke-root\\matter"\n\n      - name: Make the matter outside the zip\n        run: node tools/demo-reset "$env:RUNNER_TEMP\\smoke-root\\matter"\n',
+    /a second step named "Make the matter outside the zip"/],
+  ['a listed line twice in its step', allowListProblems, '          Add-Content -Encoding utf8 -LiteralPath $env:GITHUB_PATH -Value $bin\n', '          Add-Content -Encoding utf8 -LiteralPath $env:GITHUB_PATH -Value $bin\n          Add-Content -Encoding utf8 -LiteralPath $env:GITHUB_PATH -Value $bin\n', /a line outside the allow-list, in the step "Install Poppler for the matter's reset": Add-Content/],
+  ['a step removed', allowListProblems, '      - name: Make the matter outside the zip\n        run: node tools/demo-reset "$env:RUNNER_TEMP\\smoke-root\\matter"\n\n', '', /the allow-list has a step "Make the matter outside the zip" that the workflow does not/],
   ['a second job after the last step', allowListProblems, '          retention-days: 14\n', '          retention-days: 14\n  second:\n    runs-on: ubuntu-latest\n', /a line outside the allow-list, in the step "Keep the screenshots and net-watch's summary": second:/],
+  // Build issue 251: the matter is made outside the zip, and the driver is given the same one.
+  ['a demo root handed to the build again', matterProblems, 'node tools/build-portable "$env:RUNNER_TEMP\\electron" "$env:RUNNER_TEMP\\dist"', 'node tools/build-portable "$env:RUNNER_TEMP\\electron" "$env:RUNNER_TEMP\\smoke-root" "$env:RUNNER_TEMP\\dist"', /tools\/build-portable is run 1 times, and with the arguments/],
+  ['a build with no output folder', matterProblems, 'node tools/build-portable "$env:RUNNER_TEMP\\electron" "$env:RUNNER_TEMP\\dist"', 'node tools/build-portable "$env:RUNNER_TEMP\\electron"', /tools\/build-portable is run 1 times, and with the arguments/],
+  ['a matter that the driver is not given', matterProblems, ' --matter "$env:RUNNER_TEMP\\smoke-root\\matter"', '', /0 runs of tools\/smoke-windows give a --matter/],
+  ['a matter that is not the one tools/demo-reset made', matterProblems, '--matter "$env:RUNNER_TEMP\\smoke-root\\matter"', '--matter "$env:RUNNER_TEMP\\smoke-root\\other\\matter"', /tools\/demo-reset makes .*smoke-root.matter, and tools\/smoke-windows opens .*other.matter/],
+  ['a matter made inside the folder the zip is extracted into', matterProblems, 'node tools/demo-reset "$env:RUNNER_TEMP\\smoke-root\\matter"', 'node tools/demo-reset "$env:RUNNER_TEMP\\unzipped\\matter"', /is inside the zip's folder/],
+  ['a matter made inside the checkout', matterProblems, 'node tools/demo-reset "$env:RUNNER_TEMP\\smoke-root\\matter"', 'node tools/demo-reset "$env:GITHUB_WORKSPACE\\matter"', /is not a matter in a folder of the runner's temp folder/],
+  ['a matter that is the folder the old demo was made in', matterProblems, 'node tools/demo-reset "$env:RUNNER_TEMP\\smoke-root\\matter"', 'node tools/demo-reset "$env:RUNNER_TEMP\\demo\\matter"', /a folder named demo of the runner temp folder is still named/],
+  ['a second reset of the matter', matterProblems, '      - name: Run the app under net-watch and drive it\n', '      - name: Run the app under net-watch and drive it\n        run: node tools/demo-reset "$env:RUNNER_TEMP\\smoke-root\\matter"\n      - name: Again\n', /2 runs of tools\/demo-reset/],
+  ['a matter made after the app has run', buildProblems, '- name: Make the matter outside the zip', '- name: Run the app under net-watch and drive it\n        run: echo again\n\n      - name: Make the matter outside the zip', /the steps are missing or out of order/],
+  ['no matter made by tools/demo-reset', buildProblems, 'node tools/demo-reset "$env:RUNNER_TEMP\\smoke-root\\matter"', 'node tools/demo-restore "$env:RUNNER_TEMP\\smoke-root\\matter"', /no longer makes the matter with tools\/demo-reset/],
+  ['a driver run that is not given its matter', buildProblems, '--matter "$env:RUNNER_TEMP\\smoke-root\\matter"', '--matter "$env:RUNNER_TEMP\\smoke-root\\mat"', /no longer gives the driver the matter/],
   ['a break step that is gone', buildProblems, '- name: Break the copy, so the job must fail', '- name: Break the copy', /missing or out of order/],
   ['an artefact upload that waits for a pass', buildProblems, 'if: ${{ always() }}', 'if: ${{ success() }}', /not kept when the run fails/],
 ];
@@ -533,7 +566,7 @@ const FORMS = [
   'Add-Content -Encoding utf8 -LiteralPath $env:GITHUB_PATH -Value $bin',
 ];
 
-const withStepBefore = (t, name, run) => t.replace('      - name: Reset the demo\n', () => `      - name: ${name}\n        run: |\n          ${run}\n\n      - name: Reset the demo\n`);
+const withStepBefore = (t, name, run) => t.replace('      - name: Make the matter outside the zip\n', () => `      - name: ${name}\n        run: |\n          ${run}\n\n      - name: Make the matter outside the zip\n`);
 const withLineBeforeHash = (t, line) => t.replace('-OutFile $zip\n', () => `-OutFile $zip\n          ${line}\n`);
 
 test('a line added in a step of its own, or in the Poppler step before its hash check, is refused whatever it names', () => {
@@ -541,24 +574,24 @@ test('a line added in a step of its own, or in the Poppler step before its hash 
     const own = allowListProblems(withStepBefore(text, 'Extra step', form));
     assert.ok(own.includes(`a line outside the allow-list, in the step "Extra step": ${form}`), `${form}: ${JSON.stringify(own)}`);
     const early = allowListProblems(withLineBeforeHash(text, form));
-    assert.ok(early.includes(`a line outside the allow-list, in the step "Install Poppler for the demo's reset": ${form}`), `${form}: ${JSON.stringify(early)}`);
+    assert.ok(early.includes(`a line outside the allow-list, in the step "Install Poppler for the matter's reset": ${form}`), `${form}: ${JSON.stringify(early)}`);
   }
 });
 
 // An unpacking in each form of YAML that a reader of the `run:` blocks alone would pass over, put into
 // a copy of the workflow: each is refused, since the check reads every line that is not a comment.
 const YAML_FORMS = [
-  ['a flow mapping step', (t) => t.replace('      - name: Reset the demo\n', () => '      - {name: Flow, run: "tar -xf a.zip"}\n      - name: Reset the demo\n')],
-  ['a run value on the next line', (t) => t.replace('      - name: Reset the demo\n', () => '      - name: Next\n        run:\n          tar -xf a.zip\n      - name: Reset the demo\n')],
-  ['a block with an indent indicator', (t) => t.replace('      - name: Reset the demo\n', () => '      - name: Indicator\n        run: |2\n          tar -xf a.zip\n      - name: Reset the demo\n')],
-  ['a block marker followed by a comment', (t) => t.replace('      - name: Reset the demo\n', () => '      - name: Noted\n        run: | # note\n          tar -xf a.zip\n      - name: Reset the demo\n')],
-  ['a plain value over two lines', (t) => t.replace('      - name: Reset the demo\n', () => '      - name: Plain\n        run: echo hi\n          tar -xf a.zip\n      - name: Reset the demo\n')],
-  ['an env value', (t) => t.replace('      - name: Reset the demo\n', () => '      - name: Env\n        env:\n          X: tar -xf a.zip\n        run: echo hi\n      - name: Reset the demo\n')],
-  ['a shell value', (t) => t.replace('      - name: Reset the demo\n', () => '      - name: Shell\n        shell: tar -xf a.zip\n        run: echo hi\n      - name: Reset the demo\n')],
-  ['a step after a comment with no indent', (t) => t.replace('      - name: Reset the demo\n', () => '# a note\n      - name: After the note\n        run: tar -xf a.zip\n      - name: Reset the demo\n')],
+  ['a flow mapping step', (t) => t.replace('      - name: Make the matter outside the zip\n', () => '      - {name: Flow, run: "tar -xf a.zip"}\n      - name: Make the matter outside the zip\n')],
+  ['a run value on the next line', (t) => t.replace('      - name: Make the matter outside the zip\n', () => '      - name: Next\n        run:\n          tar -xf a.zip\n      - name: Make the matter outside the zip\n')],
+  ['a block with an indent indicator', (t) => t.replace('      - name: Make the matter outside the zip\n', () => '      - name: Indicator\n        run: |2\n          tar -xf a.zip\n      - name: Make the matter outside the zip\n')],
+  ['a block marker followed by a comment', (t) => t.replace('      - name: Make the matter outside the zip\n', () => '      - name: Noted\n        run: | # note\n          tar -xf a.zip\n      - name: Make the matter outside the zip\n')],
+  ['a plain value over two lines', (t) => t.replace('      - name: Make the matter outside the zip\n', () => '      - name: Plain\n        run: echo hi\n          tar -xf a.zip\n      - name: Make the matter outside the zip\n')],
+  ['an env value', (t) => t.replace('      - name: Make the matter outside the zip\n', () => '      - name: Env\n        env:\n          X: tar -xf a.zip\n        run: echo hi\n      - name: Make the matter outside the zip\n')],
+  ['a shell value', (t) => t.replace('      - name: Make the matter outside the zip\n', () => '      - name: Shell\n        shell: tar -xf a.zip\n        run: echo hi\n      - name: Make the matter outside the zip\n')],
+  ['a step after a comment with no indent', (t) => t.replace('      - name: Make the matter outside the zip\n', () => '# a note\n      - name: After the note\n        run: tar -xf a.zip\n      - name: Make the matter outside the zip\n')],
   ['a job-level env value, before the steps', (t) => t.replace('    timeout-minutes: 30\n', () => '    timeout-minutes: 30\n    env:\n      Y: tar -xf a.zip\n')],
   ['a second job', (t) => `${t}\n  second:\n    runs-on: windows-latest\n    steps:\n      - run: tar -xf a.zip\n`],
-  ['a step with no name', (t) => t.replace('      - name: Reset the demo\n', () => '      - run: tar -xf a.zip\n      - name: Reset the demo\n')],
+  ['a step with no name', (t) => t.replace('      - name: Make the matter outside the zip\n', () => '      - run: tar -xf a.zip\n      - name: Make the matter outside the zip\n')],
 ];
 
 test('an unpacking in any form of YAML is refused, and one named in a comment only is not', () => {
@@ -566,7 +599,7 @@ test('an unpacking in any form of YAML is refused, and one named in a comment on
     const problems = allowListProblems(put(text));
     assert.ok(problems.some((p) => /^a line outside the allow-list, in the step ".*": .*tar -xf a\.zip/.test(p)), `${what}: ${JSON.stringify(problems)}`);
   }
-  const noted = text.replace('      - name: Reset the demo\n', () => '      # tar -xf a.zip\n      - name: Reset the demo\n');
+  const noted = text.replace('      - name: Make the matter outside the zip\n', () => '      # tar -xf a.zip\n      - name: Make the matter outside the zip\n');
   assert.notEqual(noted, text);
   assert.deepEqual(allowListProblems(noted), []);
   assert.deepEqual(unpackProblems(noted), []);
@@ -576,7 +609,7 @@ test('an unpacking by tar is refused in four steps of the workflow, each after i
   const tar = '          tar -xf $zip -C $dir\n';
   const after = (anchor) => [anchor, anchor + tar];
   const places = [
-    ["Install Poppler for the demo's reset", after('          Add-Content -Encoding utf8 -LiteralPath $env:GITHUB_PATH -Value $bin\n')],
+    ["Install Poppler for the matter's reset", after('          Add-Content -Encoding utf8 -LiteralPath $env:GITHUB_PATH -Value $bin\n')],
     ['Check the zip against its SHA256SUMS.txt', after('          Add-Content -Encoding utf8 -LiteralPath $env:GITHUB_ENV -Value "ZIP=$zip"\n')],
     ['Fetch Electron and its checksums', after('          New-Item -ItemType Directory -Path $dir | Out-Null\n')],
     ['Run the app under net-watch and drive it', ['        run: node tools/smoke-windows --exe', '        run: |\n          tar -xf $zip\n          node tools/smoke-windows --exe']],
@@ -591,10 +624,10 @@ test('an unpacking by tar is refused in four steps of the workflow, each after i
 test('the steps of the workflow are read by name, with their lines and without comments or blank lines', () => {
   const steps = stepsOf(text);
   assert.equal(partsOf(text)[0].name, BEFORE_THE_STEPS);
-  assert.deepEqual(steps.map((s) => s.name), ['step 1', 'step 2', 'Install from the lockfile', "Install Poppler for the demo's reset", 'Fetch Electron and its checksums', 'Reset the demo', 'Build the zip as the release does', 'Check the zip against its SHA256SUMS.txt', 'Extract the zip into a folder outside the checkout', 'Break the copy, so the job must fail', 'Run the app under net-watch and drive it', "Keep the screenshots and net-watch's summary"]);
+  assert.deepEqual(steps.map((s) => s.name), ['step 1', 'step 2', 'Install from the lockfile', 'Fetch Electron and its checksums', 'Build the zip as the release does', 'Check the zip against its SHA256SUMS.txt', 'Extract the zip into a folder outside the checkout', 'Break the copy, so the job must fail', "Install Poppler for the matter's reset", 'Make the matter outside the zip', 'Run the app under net-watch and drive it', "Keep the screenshots and net-watch's summary"]);
   assert.deepEqual(steps[2].lines, ['name: Install from the lockfile', 'npm ci --ignore-scripts --omit=optional']);
   assert.deepEqual(steps.find((s) => s.name === 'Extract the zip into a folder outside the checkout').lines, ['name: Extract the zip into a folder outside the checkout', "Expand-Archive -LiteralPath $env:ZIP -DestinationPath (Join-Path $env:RUNNER_TEMP 'unzipped')"]);
-  assert.ok(steps.find((s) => s.name === "Install Poppler for the demo's reset").lines.length >= 8);
+  assert.ok(steps.find((s) => s.name === "Install Poppler for the matter's reset").lines.length >= 8);
   assert.deepEqual(partsOf(''), [{ name: BEFORE_THE_STEPS, lines: [], source: [] }]);
   // A comment and a blank line are left out, a `- ` and a `run: ` are taken off `lines`, and `source` keeps each line as written.
   assert.deepEqual(partsOf('a\n\n  # note\n      - run: b\n        c\n'), [
@@ -628,7 +661,7 @@ test("Poppler is the building guide's version, its zip has a pinned hash, and th
   const version = /POPPLER_VERSION: "([\d.]+)-\d+"/.exec(text);
   assert.ok(version && read('docs/building.md').includes(`oschwartz10612.Poppler\`, version ${version[1]}`), 'the building guide names another version of Poppler');
   assert.match(text, /POPPLER_SHA256: "[0-9a-f]{64}"/);
-  // The program the job looks for in Poppler's zip is the one the demo's reset runs, by that name.
+  // The program the job looks for in Poppler's zip is the one tools/demo-reset runs, by that name.
   assert.ok(read('fixtures/lib/scan.js').includes("spawnSync('pdftoppm'"));
   assert.ok(text.includes('-Filter pdftoppm.exe'));
 });

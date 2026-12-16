@@ -1,4 +1,4 @@
-# Broken copies of the wait build issue 219 changed in tools/lib/smoke.js (ruling 4): once the folder dialog has opened the demo matter,
+# Broken copies of the wait build issue 219 changed in tools/lib/smoke.js (ruling 4): once the folder dialog has opened the matter,
 # the drive waits for the status line to say "Opened the matter <name>." and no longer for an empty line, and its problem line
 # says what it read against those words. Each row breaks the drive in one way, and the case named in the row must go red. The
 # waits after the start-up read and after Refresh stay on an empty line, and the file's other cases are older than this table
@@ -47,3 +47,35 @@ row S_LABEL_FIXED "$NAMED,$FIRST" $S 'const exeLabel = path.win32.basename(Strin
 SAMEFILE='an exe path that differs from the reference only in case or in slashes is the same file'
 row S_LABEL_CASE "$SAMEFILE" $S 'String(key).toLowerCase() === exeLabel.toLowerCase()' 'String(key) === exeLabel'
 row S_LABEL_WHOLE_PATH "$NAMED,$FIRST" $S 'const exeLabel = path.win32.basename(String(expect.exe));' 'const exeLabel = String(expect.exe);'
+
+# Build issue 251: the zip holds no demo, so the run opens a matter that tools/demo-reset made outside the zip and the checkout, and the
+# driver takes it from --matter. Each row breaks one guard of that, and the case named in the row must go red. (The case on every
+# reason to refuse to start has commas in its name, which the runner does not take, so the guards below have cases of their own.)
+ARGS='parseArgs gives --exe and --out and --matter in any order and refuses an unknown name or a missing value or a value that is a flag or a name given twice or a missing flag'
+INZIP='the driver refuses a matter inside the extracted zip or inside the checkout and names which'
+HOLDS='the driver refuses an extracted zip that holds Court Bundler demo as a file or as a folder and says no release holds one'
+NOTDIR='the driver refuses a matter that is not a folder whether it is missing or a file'
+TAKES='the driver takes the matter from its argument outside the zip and names no demo folder of the zip'
+USAGE='tools/smoke-windows with no matter is a usage error that names --matter'
+
+# The argument: --matter taken as a name, and a run with no matter let through.
+row S_ARG_NAME "$ARGS" $S "name !== '--out' && name !== '--matter') throw" "name !== '--out') throw"
+row S_ARG_MISSING "$ARGS,$USAGE" $S '|| !found.matter) throw new SmokeError' ') throw new SmokeError'
+row S_ARG_WORDS "$ARGS,$USAGE" $S "name --exe, --out and --matter'" "name --exe and --out'"
+
+# The matter's own refusals: inside the zip, inside the checkout, and not a folder.
+row S_MATTER_IN_ZIP "$INZIP" $S 'if (!isOutside(folder, matter)) return' 'if (false) return'
+row S_MATTER_IN_CHECKOUT "$INZIP" $S 'if (!isOutside(repo, matter)) return' 'if (false) return'
+row S_MATTER_NOT_FOLDER "$NOTDIR" $S "if (stat(matter) !== 'folder') return" 'if (false) return'
+row S_MATTER_FILE_PASSES "$NOTDIR" $S "if (stat(matter) !== 'folder') return" "if (stat(matter) === null) return"
+
+# No release holds a demo: an extracted zip that holds one is refused, whatever kind of entry it is.
+row S_DEMO_PASSES "$HOLDS" $S 'if (stat(path.join(folder, DEMO)) !== null) return' 'if (false) return'
+row S_DEMO_FOLDER_ONLY "$HOLDS" $S 'if (stat(path.join(folder, DEMO)) !== null) return' "if (stat(path.join(folder, DEMO)) === 'folder') return"
+row S_DEMO_WORDS "$HOLDS" $S 'is in the extracted zip, and no release holds a demo' 'is in the extracted zip'
+
+# The driver: the matter from the argument, given to the refusals, and its output folder in the matter.
+row D_MATTER_FROM_ZIP "$TAKES" $D 'const matter = path.resolve(given.matter);' "const matter = path.join(folder, 'Court Bundler demo', 'matter');"
+row D_MATTER_NOT_REFUSED "$TAKES" $D 'exe, out, matter, repo: REPO, stat' 'exe, out, repo: REPO, stat'
+row D_OUTPUT_IN_ZIP "$TAKES" $D 'outputDir: path.join(matter, OUTPUT)' 'outputDir: path.join(folder, OUTPUT)'
+row D_USAGE_WORDS "$USAGE" $D '--out <new folder> --matter <matter folder>'"'"');' '--out <new folder>'"'"');'

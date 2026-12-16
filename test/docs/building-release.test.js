@@ -5,7 +5,7 @@
 // and each tool that a workflow runs with `node tools/<name>`, so that a tool a workflow uses is not
 // called "not part of CI" or "run by hand" in silence, that the check-electron bullet does not call the
 // zip hand-downloaded when a workflow fetches it, and that the release bullet does not say that two zips
-// of one commit match in every byte but some, which no build on a Windows runner has shown yet. It does not judge the building guide's other sentences, and a tool that a
+// of one commit match in every byte but some, which no build on a Windows runner has shown yet, and does not say that the zip holds a demo. It does not judge the building guide's other sentences, and a tool that a
 // workflow starts in another way than `node tools/<name>` is not found.
 
 const test = require('node:test');
@@ -46,7 +46,8 @@ function guideProblems(guide, workflows) {
   const release = bullet(guide, '- The workflow `.github/workflows/release.yml`');
   if (!release) out.push('the building guide has no bullet for release.yml');
   if (/same in every byte|differ only|every byte/i.test(release)) out.push('the release bullet says two zips of one commit match in every byte but some, which no build on a Windows runner has shown yet');
-  if (release && !/two zips built from one commit do not have the same hash/.test(release)) out.push('the release bullet no longer says that two zips of one commit do not have the same hash');
+  // The reason that two zips differed was the demo's files, named with the time and the machine. No release holds a demo now (build issue 251).
+  if (/Court Bundler demo|resets the demo|do not have the same hash|names some files with the time/.test(release)) out.push('the release bullet says the zip holds a demo, that the build resets one, or that two zips differ for the demo files, and no release holds a demo');
   return out;
 }
 
@@ -65,8 +66,10 @@ test('each claim of the building guide check is held by a broken copy of the gui
     ['no mention of tools/check-electron', (r) => r.replace('`release.yml` runs `tools/check-electron`', '`release.yml` runs `tools/x`'), /does not name tools\/check-electron/],
     ['no mention of tools/smoke-windows', (r) => r.replace('`tools/smoke-windows`', '`tools/smoke`'), /does not name tools\/smoke-windows/],
     ['a hand-downloaded zip', (r) => r.replace('checks a downloaded `electron', 'checks a hand-downloaded `electron'), /hand-downloaded/],
-    ['two zips said to match in every byte but some', (r) => r.replace('so two zips built from one commit do not have the same hash', 'so two zips built from one commit are the same in every byte but those'), /match in every byte/],
-    ['the claim about the hash dropped', (r) => r.replace('so two zips built from one commit do not have the same hash', 'so the zips differ'), /no longer says/],
+    ['two zips said to match in every byte but some', (r) => r.replace('The `Court Bundler.exe` inside two zips built from one commit is the same, byte for byte', 'Two zips built from one commit are the same in every byte but a few'), /match in every byte/],
+    ['a release bullet that says the build resets the demo', (r) => r.replace('runs `tools/build-portable` and keeps the zip', 'resets the demo, runs `tools/build-portable` and keeps the zip'), /says the zip holds a demo, that the build resets one/],
+    ['a release bullet that says the demo files make two zips differ', (r) => r.replace('The `Court Bundler.exe` inside two zips built from one commit is the same', 'Two zips built from one commit do not have the same hash. The `Court Bundler.exe` inside them is the same'), /says the zip holds a demo/],
+    ['a release bullet that names the demo folder in the zip', (r) => r.replace('It installs no Poppler and resets no demo, and the zip holds', 'It installs no Poppler and resets no demo, and the zip holds Court Bundler demo and'), /says the zip holds a demo/],
     ['no paragraph', (r) => r.replace('These tools are', 'The tools are'), /no paragraph/],
   ];
   for (const [what, edit, message] of cases) {

@@ -63,3 +63,46 @@ row P_UNREAD "$UNREAD" $P '    if (!(error instanceof ExeIconError)) throw error
 # The six frames of the exe (ruling 9 of build issue 233): the build writes every frame of the icon file, by its own call or by the write's choice.
 row P_WHOLE "$MORE,$WITHOUT" $P '    return writeExeIcon(electronExe, fs.readFileSync(iconPath));' '    return require('"'"'./exe-icon'"'"').writeWholeIcon(electronExe, fs.readFileSync(iconPath));'
 row X_EVERY "$MORE,$WITHOUT" $X 'const writeExeIcon = (exe, ico) => withFrames(exe, exeFrames(framesOf(ico)));' 'const writeExeIcon = (exe, ico) => withFrames(exe, framesOf(ico));'
+
+# Build issue 251: no release holds a demo, so the zip holds the app, Electron and its licence files only. The build takes the Electron
+# folder and the output folder and no demo root, refuses an Electron zip that holds a folder named Court Bundler demo, and the old call
+# with a demo root between the two is a usage error that says the demo root is gone. The names of the zip's entries are held to what
+# Windows writes as a file, whatever folder of the app they are in (the demo's files were the first these guards read).
+B=tools/build-portable
+NODEMO='a zip built by buildPortable holds no file or folder named Court Bundler demo or under it in any case and no marker of a demo matter'
+LISTED='a build holds exactly the listed files: Electron with electron.exe renamed and the app list in resources/app with each package'"'"'s dot file and no .gitkeep'
+IN_EMPTY='an Electron zip that holds Court Bundler demo as an empty folder is refused since no release holds a demo'
+IN_FOLDER='an Electron zip that holds Court Bundler demo as a folder with a file in it is refused since no release holds a demo'
+IN_FILE='an Electron zip that holds Court Bundler demo as a file is refused since no release holds a demo'
+OLD3='tools/build-portable with the old three arguments is a usage error with exit 2 that says the demo root is gone and builds nothing'
+USAGE0='tools/build-portable with the arguments [] is a usage error with exit 2'
+USAGE1='tools/build-portable with the arguments [a] is a usage error with exit 2'
+USAGE4='tools/build-portable with the arguments [a b c d] is a usage error with exit 2'
+REFUSES='tools/build-portable refuses with exit 1 and one line on stderr and leaves no output folder'
+UNSAFE='an app file name that Windows does not write as a file is refused'
+FOLDED='two app file names that differ only in case are refused since Windows holds them as one'
+LONGS='two app file names that Windows folds to one by upper case (the long s and s) are refused'
+
+# A demo put in the zip, by the build itself: the zip's own list and its read-back both go red.
+row P_DEMO_ADDED "$NODEMO,$LISTED" $P '    copyApp(root, appDir);
+' '    copyApp(root, appDir);
+    fs.mkdirSync(path.join(unpacked, DEMO));
+    fs.writeFileSync(path.join(unpacked, DEMO, '"'"'x.txt'"'"'), '"'"'x'"'"');
+'
+
+# An Electron zip that holds the demo's folder: not refused, and refused in words that do not say why.
+row P_DEMO_IN_ELECTRON "$IN_EMPTY,$IN_FOLDER,$IN_FILE" $P '    if (fs.lstatSync(path.join(unpacked, DEMO), { throwIfNoEntry: false })) refuse(' '    if (false) refuse('
+row P_DEMO_WORDS "$IN_EMPTY,$IN_FOLDER,$IN_FILE" $P 'and no release holds a demo`);' '`);'
+
+# The old call: a three-folder call that is not a usage error, one that does not say the demo root is gone, and the usage line that still names it.
+row B_THREE_ARGS "$OLD3" $B 'if (args.length === 3) usage(' 'if (false) usage('
+row B_THREE_WORDS "$OLD3" $B 'the demo root is gone: the zip holds no demo, so give the Electron folder and the output folder only' 'needs 2 folders, and was given 3'
+row B_USAGE_LINE "$USAGE0,$USAGE1,$USAGE4,$OLD3" $B "<electron folder> <output folder>');" "<electron folder> <demo root> <output folder>');"
+row B_TWO_ONLY "$USAGE0,$USAGE1" $B 'if (args.length !== 2) usage(' 'if (args.length > 2) usage('
+row B_TWO_MORE "$USAGE4" $B 'if (args.length !== 2) usage(' 'if (args.length < 2) usage('
+row B_ARGS_ORDER "$REFUSES" $B 'const [electronFolder, output] = args;' 'const [output, electronFolder] = args;'
+
+# The names of the zip's entries.
+row P_UNSAFE_NAME "$UNSAFE" $P 'if (safeRelativePath(name) !== name) refuse(' 'if (false) refuse('
+row P_CASE_FOLD "$FOLDED,$LONGS" $P 'if (seen.has(key)) refuse(' 'if (false) refuse('
+row P_UPPER_KEY "$LONGS" $P 'const key = name.toUpperCase();' 'const key = name.toLowerCase();'
