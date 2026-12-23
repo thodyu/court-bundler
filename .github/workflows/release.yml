@@ -13,7 +13,7 @@
 #            the unsigned MSIX, kept as the artefact release-msix. The folder holds the app, Electron
 #            and its licence files only, and no demo (build issue 251). A manual run is not refused for
 #            any of the three, and builds the MSIX with test identity values written in its step.
-#   smoke    fetches that artefact, checks the zip against its SHA256SUMS.txt, extracts it outside the
+#   smoke    fetches release-zip, checks the zip against its SHA256SUMS.txt, extracts it outside the
 #            checkout, makes a demo matter outside the zip and the checkout with tools/demo-reset
 #            (which needs Poppler, installed in this job and nowhere else) and runs
 #            tools/smoke-windows on the extracted Court Bundler.exe with that matter, as

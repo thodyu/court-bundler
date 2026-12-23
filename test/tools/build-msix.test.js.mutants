@@ -47,6 +47,7 @@ row X_CAP_ADDED "$CAPS" $X '<rescap:Capability Name="runFullTrust" />' '<rescap:
 row X_CAP_VIRTUAL "$CAPS" $X '<rescap:Capability Name="runFullTrust" />' '<rescap:Capability Name="runFullTrust" />
     <rescap:Capability Name="unvirtualizedResources" />'
 row X_CAP_GONE "$CAPS" $X '<rescap:Capability Name="runFullTrust" />' ''
+row X_RESCAP "$CAPS" $X 'windows10/restrictedcapabilities"' 'windows10/restrictedcapability"'
 row X_EXTENSION "$CAPS" $X '</Application>' '<Extensions />
     </Application>'
 row X_MIN "$FAMILY" $X 'MinVersion="10.0.22000.0"' 'MinVersion="10.0.19041.0"'

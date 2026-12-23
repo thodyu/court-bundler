@@ -105,8 +105,9 @@ row P_UNSAFE_NAME "$UNSAFE" $P 'if (safeRelativePath(name) !== name) refuse(' 'i
 row P_CASE_FOLD "$FOLDED,$LONGS" $P 'if (seen.has(key)) refuse(' 'if (false) refuse('
 row P_UPPER_KEY "$LONGS" $P 'const key = name.toUpperCase();' 'const key = name.toLowerCase();'
 
-# Build issue 254: the app folder is built with no zip, and the zip is made from it. A folder that is not the one the build
-# makes is not zipped, a refusal leaves nothing behind, and each form of the command reads its folders in order.
+# Build issue 254: the app folder is built with no zip, and the zip is made from it. The second step refuses a folder whose
+# Court Bundler.exe, demo folder or requires are wrong, a refusal leaves nothing behind, and each form of the command reads
+# its folders in order.
 FOLDER='the app folder is built without a zip and holds the files the zip of one build holds with Court Bundler.exe at the pinned hash'
 CHANGED='a folder whose Court Bundler.exe is not at the pinned hash is not zipped'
 DEMOAPP='a folder that holds the demo or lacks the app is not zipped'

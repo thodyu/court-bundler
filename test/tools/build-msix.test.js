@@ -113,6 +113,7 @@ test('the manifest declares the runFullTrust capability and no other and no exte
   const { elements } = built(t);
   assert.deepEqual(elements.filter((e) => /Capability$/.test(e.name)).map((e) => [e.name, e.attrs.Name]), [['rescap:Capability', 'runFullTrust']]);
   assert.deepEqual(elements.filter((e) => e.parent?.name === 'Capabilities').map((e) => e.name), ['rescap:Capability']);
+  assert.equal(elements.find((e) => e.name === 'Package').attrs['xmlns:rescap'], 'http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities');
   assert.deepEqual(elements.filter((e) => /Extension/.test(e.name)), [], 'no file type or protocol or startup entry');
 });
 
