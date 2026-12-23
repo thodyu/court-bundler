@@ -26,6 +26,9 @@ function runTool(name, args, options = {}) {
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 
+// The files under a folder, as paths from it with forward slashes, in name order.
+const filesUnder = (dir) => fs.readdirSync(dir, { recursive: true }).map((f) => f.split(path.sep).join('/')).filter((f) => fs.statSync(path.join(dir, f)).isFile()).sort();
+
 // The text under a "## " heading of a Markdown file, up to the next "## " heading, or null when
 // the file has no such heading.
 function sectionUnder(text, heading) {
@@ -55,4 +58,4 @@ function publishedZipName(version) {
   return require('../../tools/lib/portable').zipName(version).replaceAll(' ', '.');
 }
 
-module.exports = { root, tempDir, writeFile, runTool, sectionUnder, linesOf, block, publishedZipName };
+module.exports = { root, tempDir, writeFile, runTool, filesUnder, sectionUnder, linesOf, block, publishedZipName };

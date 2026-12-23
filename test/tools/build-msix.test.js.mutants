@@ -1,6 +1,7 @@
 # Broken copies of the checks of tools/build-msix, tools/lib/msix.js and the manifest template (build issue 254). Each row
-# breaks one guard or one fact of the manifest, and the case named in the row must go red. The rows of the folder checks
-# that msix.js takes from portable.js are in build-portable.test.js.mutants, and the rows here break msix.js's use of them.
+# breaks one guard or one fact of the manifest, and the case named in the row must go red. msix.js takes some checks of
+# the app folder from tools/lib/portable.js: the rows of two of them that the cases here alone name break that file, and
+# build-portable.test.js.mutants holds rows for others.
 # Run with a broken-copy runner that reads this table. The runner is not in this repository.
 MUTANT_TREE=../..
 MUTANT_CMD=(node --test --test-name-pattern={cases} test/tools/build-msix.test.js)
@@ -8,6 +9,7 @@ MUTANT_CMD=(node --test --test-name-pattern={cases} test/tools/build-msix.test.j
 M=tools/lib/msix.js
 X=tools/msix/AppxManifest.xml
 B=tools/build-msix
+P=tools/lib/portable.js
 
 VERSION='the manifest holds the version of package.json with 1 added to its first part and .0 at the end'
 CAPS='the manifest declares the runFullTrust capability and no other and no extension'
@@ -94,3 +96,13 @@ row B_FOLDERS "$CLI_FOLDERS" $B 'if (folders.length !== 2) usage(' 'if (folders.
 row B_REFUSAL "$CLI_EXE" $B '  if (!(error instanceof BuildError)) throw error;
   console.error(' '  throw error;
   console.error('
+
+# The app folder: one that is not there, one with no exe, and one whose taken name is removed before the refusal.
+NOAPP='an app folder with no Court Bundler.exe is refused and so is a folder that is not there'
+row M_NO_FOLDER "$NOAPP" $P 'if (!fs.statSync(from, { throwIfNoEntry: false })?.isDirectory()) refuse(' 'if (false) refuse('
+row M_NO_EXE_FILE "$NOAPP" $P 'if (!fs.lstatSync(exe, { throwIfNoEntry: false })?.isFile()) refuse(' 'if (false) refuse('
+row M_TAKEN_KEPT "$TAKEN" $M 'if (taken) refuse(' 'if (taken) fs.rmSync(path.join(from, taken), { recursive: true, force: true }); if (taken) refuse('
+
+# Double braces in the template that are not a placeholder.
+STRAY='a template with double braces that are not a placeholder is refused'
+row M_STRAY "$STRAY" $M 'if (/\{\{|\}\}/.test(' 'if (false && /\{\{|\}\}/.test('

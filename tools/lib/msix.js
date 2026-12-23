@@ -59,8 +59,10 @@ const XML = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos
 const escapeXml = (text) => text.replace(/[&<>"']/g, (c) => XML[c]);
 
 // The template with each {{name}} replaced by its value, escaped for XML. One pass, so a value is never read for
-// names of its own.
+// names of its own. A template that holds double braces other than a {{name}}, which would be packed as it stands, is
+// refused.
 function fillManifest(template, values) {
+  if (/\{\{|\}\}/.test(template.replace(/\{\{\w+\}\}/g, ''))) refuse('the manifest template holds double braces that are not a placeholder');
   return template.replace(/\{\{(\w+)\}\}/g, (whole, name) => {
     if (!Object.hasOwn(values, name)) refuse(`the manifest template holds ${whole}, which the build has no value for`);
     return escapeXml(values[name]);

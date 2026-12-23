@@ -15,7 +15,7 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const { root: REPO, tempDir, writeFile, runTool } = require('./helpers');
+const { root: REPO, tempDir, writeFile, runTool, filesUnder } = require('./helpers');
 const { readEntries, extract, zipEntry, zipToBuffer } = require('../../tools/lib/zip');
 const { APP_FILES, DEMO, buildPortable, buildAppFolder, zipAppFolder, traceRequires } = require('../../tools/lib/portable');
 const { ICON, ICON_DARK, FRAMES, readIco } = require('../../tools/lib/icon');
@@ -570,6 +570,19 @@ for (const args of [[], ['a'], ['a', 'b', 'c', 'd'], ['--root', 'a'], ['--root',
   });
 }
 
+for (const [args, option] of [
+  [['a', 'b', '--from-folder'], '--from-folder'],
+  [['--folder-only', '--from-folder', 'a', 'b'], '--from-folder'],
+  [['a', '--folder-only', 'b'], '--folder-only'],
+]) {
+  test(`tools/build-portable with [${args.join(' ')}] says that ${option} is out of place`, () => {
+    const r = runTool('build-portable', args);
+    assert.equal(r.status, 2);
+    assert.equal(r.stderr, `build-portable: ${option} goes first, and only one of --folder-only and --from-folder can be given\n${USAGE}\n`);
+    assert.equal(r.stdout, '');
+  });
+}
+
 // Build issue 251: the old call, <electron folder> <demo root> <output folder>, is a usage error that says the demo root is
 // gone, and builds nothing, not even a zip with no demo. A script that still names a demo root learns it here.
 test('tools/build-portable with the old three arguments is a usage error with exit 2 that says the demo root is gone and builds nothing', (t) => {
@@ -590,13 +603,12 @@ const folderOf = (s, output = path.join(s.base, 'app')) => {
   return { ...made, folder: output };
 };
 const zipOf = (s, folder, output = s.output) => zipAppFolder({ folder, output, root: s.root });
-const diskFiles = (dir) => fs.readdirSync(dir, { recursive: true }).map((f) => f.split(path.sep).join('/')).filter((f) => fs.statSync(path.join(dir, f)).isFile()).sort();
 
 test('the app folder is built without a zip and holds the files the zip of one build holds with Court Bundler.exe at the pinned hash', (t) => {
   const s = setup(t);
   build(s);
   const made = folderOf(s);
-  assert.deepEqual(diskFiles(made.folder), fileNames(fs.readFileSync(path.join(s.output, BUILT))));
+  assert.deepEqual(filesUnder(made.folder), fileNames(fs.readFileSync(path.join(s.output, BUILT))));
   assert.equal(sha256(fs.readFileSync(path.join(made.folder, 'Court Bundler.exe'))), s.pin.courtBundlerExeSha256);
   assert.equal(made.exeSha256, s.pin.courtBundlerExeSha256);
   assert.equal(made.electronExeSha256, s.pin.electronExeSha256);
@@ -637,6 +649,10 @@ test('a zip is not written inside the folder it is made from', (t) => {
   const { folder } = folderOf(s);
   assert.throws(() => zipOf(s, folder, path.join(folder, 'out')), /^Error: the output folder .* lies inside the app folder$/);
   assert.equal(fs.existsSync(path.join(folder, 'out')), false);
+  // Windows holds names that differ only in case as one, so APP/out lies inside app there.
+  const otherCase = path.join(path.dirname(folder), path.basename(folder).toUpperCase(), 'out');
+  assert.throws(() => zipOf(s, folder, otherCase), /^Error: the output folder .* lies inside the app folder$/);
+  assert.equal(fs.existsSync(otherCase), false);
 });
 
 test('an app folder that exists is refused and a refused folder build leaves nothing behind', (t) => {
@@ -699,8 +715,6 @@ function buildFromRepo(t) {
   }
   return repoBuild;
 }
-
-const filesUnder = (dir) => fs.readdirSync(dir, { recursive: true }).map((f) => f.split(path.sep).join('/')).filter((f) => fs.statSync(path.join(dir, f)).isFile());
 
 test('built from this repository, every require from main.js and the preload lands inside resources/app (R5)', (t) => {
   const app = buildFromRepo(t);

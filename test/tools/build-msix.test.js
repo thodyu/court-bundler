@@ -12,7 +12,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { root: REPO, tempDir, writeFile, runTool } = require('./helpers');
+const { root: REPO, tempDir, writeFile, filesUnder, runTool } = require('./helpers');
 const { readXml } = require('../../tools/lib/svg');
 const { readPng } = require('../../tools/lib/icon');
 const { makeExe } = require('./pe-helper');
@@ -106,6 +106,7 @@ test('the manifest holds the version of package.json with 1 added to its first p
 
 test('a package.json version that is not x.y.z is refused for the package', (t) => {
   assertRefused(setup(t, { version: '1.2.3-beta' }), /^package\.json's version "1\.2\.3-beta" is not of the form x\.y\.z$/);
+  assertRefused(setup(t, { version: '' }), /^package\.json's version "" is not of the form x\.y\.z$/);
 });
 
 test('the manifest declares the runFullTrust capability and no other and no extension', (t) => {
@@ -159,8 +160,6 @@ test('an identity input the build does not know is refused', (t) => {
   assertRefused(setup(t), /^publisherId is not an identity input$/, { identity: { ...IDENTITY, publisherId: 'x' } });
   assertRefused(setup(t), /^--identity-name is missing$/, { identity: {} });
 });
-
-const filesUnder = (dir) => fs.readdirSync(dir, { recursive: true }).map((f) => f.split(path.sep).join('/')).filter((f) => fs.statSync(path.join(dir, f)).isFile()).sort();
 
 test('the folder MakeAppx packs holds Court Bundler.exe at the pinned hash beside the manifest and every file of the app folder', (t) => {
   const s = setup(t);
@@ -234,6 +233,7 @@ test('an app folder that already holds AppxManifest.xml or Assets is refused and
     const s = setup(t);
     writeFile(path.join(s.folder, name), 'x');
     assertRefused(s, new RegExp(`^the app folder already holds ${top}, which the package adds$`));
+    assert.equal(fs.readFileSync(path.join(s.folder, name), 'utf8'), 'x', `${name} is as it was`);
   }
 });
 
@@ -267,6 +267,14 @@ test('a template with a placeholder the build has no value for is refused', (t) 
   const s = setup(t);
   fs.appendFileSync(path.join(s.root, 'tools', 'msix', 'AppxManifest.xml'), '<!-- {{Other}} -->\n');
   assertRefused(s, /^the manifest template holds \{\{Other\}\}, which the build has no value for$/);
+});
+
+test('a template with double braces that are not a placeholder is refused', (t) => {
+  for (const stray of ['{{ Publisher }}', '{{}}', '{{Identity-Name}}', '{{Version}', '{Version}}']) {
+    const s = setup(t);
+    fs.appendFileSync(path.join(s.root, 'tools', 'msix', 'AppxManifest.xml'), `<!-- ${stray} -->\n`);
+    assertRefused(s, /^the manifest template holds double braces that are not a placeholder$/);
+  }
 });
 
 test('a committed image that is missing is refused', (t) => {

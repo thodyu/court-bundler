@@ -313,7 +313,9 @@ function appFolderFor(folder, output) {
   const from = path.resolve(folder);
   if (!fs.statSync(from, { throwIfNoEntry: false })?.isDirectory()) refuse(`the app folder ${from} is not a folder`);
   const out = path.resolve(output);
-  if (out === from || out.startsWith(`${from}${path.sep}`)) refuse(`the output folder ${out} lies inside the app folder`);
+  // Windows compares names without regard to case, so these are too. The folder itself is refused later, as one that
+  // exists already.
+  if (out.toLowerCase().startsWith(`${from.toLowerCase()}${path.sep}`)) refuse(`the output folder ${out} lies inside the app folder`);
   return from;
 }
 

@@ -42,6 +42,7 @@ function usage(message) {
 const args = process.argv.slice(2);
 const mode = args[0] === '--folder-only' || args[0] === '--from-folder' ? args.shift() : null;
 const option = args.find((a) => a.startsWith('--'));
+if (option === '--folder-only' || option === '--from-folder') usage(`${option} goes first, and only one of --folder-only and --from-folder can be given`);
 if (option) usage(`unknown option ${option}`);
 if (mode === null && args.length === 3) usage('was given 3 folders, and the demo root is gone: the zip holds no demo, so give the Electron folder and the output folder only');
 if (args.length !== 2) usage(`needs 2 folders, and was given ${args.length}`);
