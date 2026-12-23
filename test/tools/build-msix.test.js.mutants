@@ -61,7 +61,7 @@ row M_UNKNOWN "$UNKNOWN" $M 'if (!IDENTITY.some((input) => input.key === key)) r
 row M_MISSING "$NAME_EMPTY,$PUB_EMPTY" $M "if (typeof value !== 'string') refuse(\`\${option} is missing\`);" "if (value === undefined) refuse(\`\${option} is missing\`);"
 row M_EMPTY "$NAME_EMPTY,$PUB_EMPTY" $M "if (value.trim() === '') refuse(" "if (false) refuse("
 row M_BLANK "$NAME_EMPTY,$PUB_EMPTY" $M "if (value.trim() === '') refuse(" "if (value === '') refuse("
-row M_CONTROL "$CONTROL" $M 'holds a control character`);' 'holds a control character`) && 0;'
+row M_CONTROL "$CONTROL" $M 'test(value)) refuse(' 'test(value) && false) refuse('
 
 # What is packed.
 row M_EXE "$PINNED,$CLI_EXE" $M 'const { exeSha256 } = checkAppFolder(from, pin, pinPath);' "const exeSha256 = hashFile(path.join(from, 'Court Bundler.exe'));"
