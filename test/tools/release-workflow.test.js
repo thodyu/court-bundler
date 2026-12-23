@@ -173,11 +173,11 @@ function permissionProblems(t) {
   return out;
 }
 
-// The two steps that refuse a tag push at the start of the first job, each whole as written, so a line
+// The steps that refuse a tag push at the start of the first job, each whole as written, so a line
 // added, changed or removed is named. Each is held to run on a push only (a manual run is not affected),
-// to take its facts from the environment and not from an expression inside the script, to print one
-// ::error:: line that names what is wrong and then exit 1 (a throw would add a trace to the line), and to
-// compare with -cne, since PowerShell's -ne ignores case and a tag is case-sensitive. What PowerShell
+// to take its facts from the environment and not from an expression inside the script, and to print one
+// ::error:: line that names what is wrong and then exit 1 (a throw would add a trace to the line). The two
+// that compare text do it with -cne, since PowerShell's -ne ignores case and a tag is case-sensitive. What PowerShell
 // does with an empty or missing VISIBILITY (the comparison is true, so the step refuses) is its own rule,
 // which no test here runs, and the first run on GitHub will show it.
 const REFUSE_PRIVATE = 'Refuse a tag push in a repository that is not public';
