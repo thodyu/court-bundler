@@ -10,7 +10,10 @@
 // job of the same run and fails without its release notes file, and that a write permission is on the
 // job that needs it and on no other, and that the first job holds the text of the two refusals of a
 // tag push, a repository that is not public and a tag that is not v and package.json's version (rulings
-// 12 and 13). That a refusal prints one line and fails the job is shown by a run on GitHub, not here.
+// 12 and 13), with a third for an unset Store identity variable (build issue 254). That a refusal prints one line and
+// fails the job is shown by a run on GitHub, not here. Build issue 254 also holds the Store package: the app folder
+// is built once and the zip and the MSIX are both made from it, the MSIX is kept as an artefact and attested beside the
+// zip, and the publish job does not name it.
 //
 // The steps that the smoke job and the build job share with windows-smoke.yml are compared with that
 // workflow's own, line by line, so each is held in one form. The zip holds no demo (build issue 251): the build job
@@ -170,15 +173,24 @@ function permissionProblems(t) {
   return out;
 }
 
-// The two steps that refuse a tag push at the start of the first job, each whole as written, so a line
+// The steps that refuse a tag push at the start of the first job, each whole as written, so a line
 // added, changed or removed is named. Each is held to run on a push only (a manual run is not affected),
-// to take its facts from the environment and not from an expression inside the script, to print one
-// ::error:: line that names what is wrong and then exit 1 (a throw would add a trace to the line), and to
-// compare with -cne, since PowerShell's -ne ignores case and a tag is case-sensitive. What PowerShell
+// to take its facts from the environment and not from an expression inside the script, and to print one
+// ::error:: line that names what is wrong and then exit 1 (a throw would add a trace to the line). The two
+// that compare text do it with -cne, since PowerShell's -ne ignores case and a tag is case-sensitive. What PowerShell
 // does with an empty or missing VISIBILITY (the comparison is true, so the step refuses) is its own rule,
 // which no test here runs, and the first run on GitHub will show it.
 const REFUSE_PRIVATE = 'Refuse a tag push in a repository that is not public';
 const REFUSE_TAG = 'Refuse a tag that is not v and the package.json version';
+// Build issue 254: a release's Store package takes its identity from three repository variables, and a tag push with one
+// unset is refused before anything is fetched or built.
+const REFUSE_IDENTITY = 'Refuse a tag push with a Store identity variable unset';
+const IDENTITY_ENV = [
+  '        env:',
+  '          MSIX_IDENTITY_NAME: ${{ vars.MSIX_IDENTITY_NAME }}',
+  '          MSIX_PUBLISHER: ${{ vars.MSIX_PUBLISHER }}',
+  '          MSIX_PUBLISHER_DISPLAY_NAME: ${{ vars.MSIX_PUBLISHER_DISPLAY_NAME }}',
+];
 const GATE_STEPS = {
   [REFUSE_PRIVATE]: [
     `      - name: ${REFUSE_PRIVATE}`,
@@ -194,6 +206,14 @@ const GATE_STEPS = {
     '        run: |',
     '          $version = (Get-Content -Raw -LiteralPath package.json | ConvertFrom-Json).version',
     '          if ($env:GITHUB_REF_NAME -cne "v$version") { Write-Output "::error::the tag is $env:GITHUB_REF_NAME, and package.json\'s version $version makes the tag v$version"; exit 1 }',
+  ],
+  [REFUSE_IDENTITY]: [
+    `      - name: ${REFUSE_IDENTITY}`,
+    "        if: ${{ github.event_name == 'push' }}",
+    ...IDENTITY_ENV,
+    '        run: |',
+    "          $unset = @('MSIX_IDENTITY_NAME', 'MSIX_PUBLISHER', 'MSIX_PUBLISHER_DISPLAY_NAME' | Where-Object { [string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($_)) })",
+    "          if ($unset) { Write-Output \"::error::a tag push builds the Store package from repository variables, and these are unset: $($unset -join ', ')\"; exit 1 }",
   ],
 };
 function gateProblems(t) {
@@ -217,9 +237,9 @@ function gateProblems(t) {
 // The names of a job's steps, in order. A step that is not named here, or is missing, or is moved, is a
 // problem, so a new step in a job is a change to this table.
 const STEPS = {
-  build: [REFUSE_PRIVATE, 'actions/checkout', REFUSE_TAG, 'actions/setup-node', 'Install from the lockfile', 'Read the pinned Electron version', 'Fetch Electron and its checksums', "Check Electron's zip against SHASUMS256.txt and the pin", 'Build the zip', 'Keep the zip and its SHA256SUMS.txt'],
+  build: [REFUSE_PRIVATE, 'actions/checkout', REFUSE_TAG, REFUSE_IDENTITY, 'actions/setup-node', 'Install from the lockfile', 'Read the pinned Electron version', 'Fetch Electron and its checksums', "Check Electron's zip against SHASUMS256.txt and the pin", 'Build the app folder', 'Build the zip', 'Build the MSIX', 'Keep the zip and its SHA256SUMS.txt', 'Keep the MSIX'],
   smoke: ['actions/checkout', 'actions/setup-node', 'Install from the lockfile', 'Fetch the zip the build made', 'Check the zip against its SHA256SUMS.txt', 'Extract the zip into a folder outside the checkout', "Install Poppler for the matter's reset", 'Make the matter outside the zip', 'Run the app under net-watch and drive it', "Keep the screenshots and net-watch's summary"],
-  attest: ['Fetch the zip the build made', "Attest the zip's build provenance"],
+  attest: ['Fetch the zip the build made', 'Fetch the MSIX the build made', 'Attest the build provenance of the zip and the MSIX'],
   publish: ['actions/checkout', 'Fetch the zip the build made', 'Name the files as GitHub keeps them, and write SHA256SUMS.txt', 'Publish the release with gh'],
 };
 function stepListProblems(t) {
@@ -278,7 +298,8 @@ function buildProblems(t) {
   const fields = /^foreach \(\$field in ([^)]*)\) \{$/.exec((check.lines.map((l) => l.trim()).find((l) => l.startsWith('foreach ($field in')) ?? ''));
   if (!fields || json(fields[1].split(',').map((s) => s.trim())) !== json(["'version'", "'zipName'", "'zipSha256'", "'electronExeSha256'", "'iconSha256'", "'courtBundlerExeSha256'"])) out.push("it no longer compares the zip's version, name and two hashes, the icon's hash and the hash of Court Bundler.exe with the committed pin");
   if (!has(check, 'if ($found.$field -ne $pinned.$field) { throw "tools/electron-pin.json names $field $($pinned.$field), and the checked zip has $($found.$field)" }')) out.push('it no longer stops when the zip differs from the committed pin');
-  if (!has(step('Build the zip'), 'run: node tools/build-portable "$env:RUNNER_TEMP\\electron" "$env:RUNNER_TEMP\\dist"')) out.push('it no longer builds with tools/build-portable on the Electron folder alone, into a dist folder');
+  if (!has(step('Build the app folder'), 'run: node tools/build-portable --folder-only "$env:RUNNER_TEMP\\electron" "$env:RUNNER_TEMP\\app"')) out.push('it no longer builds the app folder with tools/build-portable on the Electron folder alone');
+  if (!has(step('Build the zip'), 'run: node tools/build-portable --from-folder "$env:RUNNER_TEMP\\app" "$env:RUNNER_TEMP\\dist"')) out.push('it no longer makes the zip from the app folder, into a dist folder');
   // The zip holds no demo (build issue 251): nothing in the build job makes one, installs what makes one needs, or hands one to the build.
   for (const [words, what] of [['demo-reset', 'runs tools/demo-reset'], ['POPPLER', 'names Poppler'], ['Poppler', 'names Poppler'], ['pdftoppm', 'names pdftoppm'], ['\\demo', 'names a demo folder of the runner temp folder']]) {
     const at = job.lines.find((l) => !l.trim().startsWith('#') && l.includes(words));
@@ -293,6 +314,47 @@ function buildProblems(t) {
   // The order is held by stepListProblems. A signing step fits before the zip.
   if (!/^ {6}# A SignPath step .*$/m.test(t)) out.push('the comment that says where a SignPath step goes is gone');
   return out;
+}
+
+// Build issue 254: the Store package is made from the folder the zip is made from. A manual run passes the test values
+// written in the step, and any other run passes the repository variables, which tools/build-msix refuses when empty. The
+// package is kept as an artefact of its own. The step is held whole.
+const MSIX_STEP = [
+  '      - name: Build the MSIX',
+  ...IDENTITY_ENV,
+  '        run: |',
+  "          if ($env:GITHUB_EVENT_NAME -ceq 'workflow_dispatch') {",
+  "            $env:MSIX_IDENTITY_NAME = 'CourtBundler.TestValue'",
+  "            $env:MSIX_PUBLISHER = 'CN=Court Bundler test value'",
+  "            $env:MSIX_PUBLISHER_DISPLAY_NAME = 'Court Bundler test value'",
+  '          }',
+  '          node tools/build-msix "$env:RUNNER_TEMP\\app" "$env:RUNNER_TEMP\\msix" --identity-name "$env:MSIX_IDENTITY_NAME" --publisher "$env:MSIX_PUBLISHER" --publisher-display-name "$env:MSIX_PUBLISHER_DISPLAY_NAME"',
+];
+const MSIX_UPLOAD = ['name: release-msix', 'path: ${{ runner.temp }}\\msix', 'if-no-files-found: error', 'retention-days: 14'];
+function msixProblems(t) {
+  const job = jobNamed(t, 'build');
+  if (!job) return ['it has no build job'];
+  const out = [];
+  const made = stepNamed(job, 'Build the MSIX');
+  if (!made) out.push('the build job has no step Build the MSIX');
+  else {
+    const at = Array.from({ length: Math.max(made.lines.length, MSIX_STEP.length) }, (_, i) => i).find((i) => made.lines[i] !== MSIX_STEP[i]);
+    if (at !== undefined) out.push(`the step "Build the MSIX" differs at line ${at + 1}: it has ${made.lines[at]?.trim() ?? '(nothing)'} where the test has ${MSIX_STEP[at]?.trim() ?? '(nothing)'}`);
+  }
+  const upload = stepNamed(job, 'Keep the MSIX');
+  if (!upload || !upload.lines.some((l) => l.includes('uses: actions/upload-artifact@'))) out.push('the upload of the MSIX no longer uses actions/upload-artifact');
+  for (const words of MSIX_UPLOAD) {
+    if (!upload || !upload.lines.some((l) => l.trim() === words)) out.push(`the upload of the MSIX no longer holds ${words}`);
+  }
+  if (upload && stepKey(upload, 'if') !== null) out.push(`the upload of the MSIX has a condition, ${stepKey(upload, 'if')}, and a manual run must keep it as a tag does`);
+  return out;
+}
+
+// Build issue 254: nobody can install an unsigned MSIX, so it is never a release asset. No line of the publish job names it.
+function releaseAssetProblems(t) {
+  const job = jobNamed(t, 'publish');
+  if (!job) return ['it has no publish job'];
+  return job.lines.filter((l) => !l.trim().startsWith('#') && /msix|appx/i.test(l)).map((l) => `the publish job names the MSIX, which is no release asset: ${l.trim()}`);
 }
 
 // Ruling 2: the smoke job runs the zip the build kept, in the same run, and keeps what it saw.
@@ -327,6 +389,11 @@ function artefactProblems(t) {
     const s = stepNamed(jobNamed(t, job), 'Fetch the zip the build made');
     if (!s || !s.lines.includes('          path: dist')) out.push(`the ${job} job does not fetch the zip into dist`);
   }
+  const msixKept = name('build', 'Keep the MSIX');
+  const msixGot = name('attest', 'Fetch the MSIX the build made');
+  if (msixGot === undefined || msixGot !== msixKept) out.push(`the attest job fetches the MSIX artefact ${json(msixGot)}, and the build job keeps ${json(msixKept)}`);
+  const fetched = stepNamed(jobNamed(t, 'attest'), 'Fetch the MSIX the build made');
+  if (!fetched || !fetched.lines.includes('          path: msix')) out.push('the attest job does not fetch the MSIX into msix');
   return out;
 }
 
@@ -339,9 +406,11 @@ function attestProblems(t) {
   if (all.length !== 1) return [`${all.length} steps use actions/attest, and one should`];
   const [{ job, step }] = all;
   if (job !== 'attest') out.push(`the attest step is in the ${job} job, and should be in the attest job`);
-  if (step.name !== "Attest the zip's build provenance") out.push(`the attest step is named ${json(step.name)}`);
+  if (step.name !== 'Attest the build provenance of the zip and the MSIX') out.push(`the attest step is named ${json(step.name)}`);
   if (stepKey(step, 'if') !== ATTEST_IF) out.push(`the attest step's condition is ${json(stepKey(step, 'if'))}, and should be ${json(ATTEST_IF)}`);
-  if (!step.lines.includes('          subject-path: dist/*.zip')) out.push('the attest step no longer has the zip as its subject');
+  const at = step.lines.indexOf('          subject-path: |');
+  const subjects = at < 0 ? [] : step.lines.slice(at + 1).map((l) => l.trim()).filter(Boolean);
+  if (json(subjects) !== json(['dist/*.zip', 'msix/*.msix'])) out.push(`the attest step's subjects are ${json(subjects)}, and should be the zip and the MSIX`);
   return out;
 }
 
@@ -412,15 +481,15 @@ function publishProblems(t) {
   return out;
 }
 
-// Edge case 3: the Electron zip is checked before the zip is built.
+// Edge case 3: the Electron zip is checked before the app folder is built from it.
 function checkOrderProblems(t) {
   const names = stepsOf(jobNamed(t, 'build') ?? { lines: [] }).map((s) => s.name);
   const checkAt = names.indexOf("Check Electron's zip against SHASUMS256.txt and the pin");
-  const buildAt = names.indexOf('Build the zip');
+  const buildAt = names.indexOf('Build the app folder');
   return checkAt >= 0 && buildAt > checkAt ? [] : ['the Electron zip is not checked before the build'];
 }
 
-const SOUND = [triggerProblems, pinProblems, jobProblems, permissionProblems, stepListProblems, gateProblems, sharedProblems, buildProblems, smokeProblems, artefactProblems, attestProblems, publishProblems, checkOrderProblems];
+const SOUND = [triggerProblems, pinProblems, jobProblems, permissionProblems, stepListProblems, gateProblems, sharedProblems, buildProblems, smokeProblems, artefactProblems, attestProblems, publishProblems, checkOrderProblems, msixProblems, releaseAssetProblems];
 
 test('the workflow keeps each of the rulings: its triggers, pins, jobs, permissions, steps, build, smoke, attest and publish', () => {
   for (const check of SOUND) assert.deepEqual(check(text), [], check.name);
@@ -515,7 +584,9 @@ const BROKEN = [
   ['no stop when the zip differs from the pin', buildProblems, swap('if ($found.$field -ne $pinned.$field) { throw', 'if ($false) { throw'), /no longer stops when the zip differs from the committed pin/],
   ["Electron's version written out in the workflow", buildProblems, swap('ELECTRON_VERSION=$($pin.version)', 'ELECTRON_VERSION=44.5.1'), /names Electron's version 44\.5\.1/],
   ['a check of the zip with another tool', buildProblems, swap('node tools/check-electron $dir', 'node tools/spike $dir'), /no longer checks the zip with tools\/check-electron/],
-  ['a build that is not tools/build-portable', buildProblems, swap('run: node tools/build-portable', 'run: node tools/spike'), /no longer builds with tools\/build-portable/],
+  ['an app folder built by something else than tools/build-portable', buildProblems, swap('run: node tools/build-portable --folder-only', 'run: node tools/spike --folder-only'), /no longer builds the app folder with tools\/build-portable/],
+  ['a zip made by something else than tools/build-portable', buildProblems, swap('run: node tools/build-portable --from-folder', 'run: node tools/spike --from-folder'), /no longer makes the zip from the app folder/],
+  ['a zip built from the Electron folder again and not from the app folder', buildProblems, swap('--from-folder "$env:RUNNER_TEMP\\app"', '"$env:RUNNER_TEMP\\electron"'), /no longer makes the zip from the app folder/],
   // 4. SHA256SUMS.txt is written for the zip and attached beside it.
   ['the sums left out of the release', publishProblems, swap(' release/SHA256SUMS.txt --verify-tag', ' --verify-tag'), /script of the step "Publish the release with gh" differs/],
   ['the zip left out of the release', publishProblems, swap(' "release/$ASSET" release/SHA256SUMS.txt', ' release/SHA256SUMS.txt'), /script of the step "Publish the release with gh" differs/],
@@ -539,9 +610,11 @@ const BROKEN = [
   ['an attest step on a private repository', attestProblems, swap(" && github.event.repository.visibility == 'public'", ''), /the attest step's condition/],
   ['an attest step on a repository that is not private', attestProblems, swap("visibility == 'public'", "visibility != 'private'"), /the attest step's condition/],
   ['an attest step on a repository whose visibility is not public', attestProblems, swap("visibility == 'public'", "visibility == 'internal'"), /the attest step's condition/],
-  ['an attest step on any event but a pull request', attestProblems, swapNth("github.event_name == 'push'", "github.event_name != 'pull_request'", 2), /the attest step's condition/],
-  ['a second attest step', attestProblems, swap("      - name: Attest the zip's build provenance\n", "      - name: Attest early\n        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2\n        with:\n          subject-path: dist/*.zip\n\n      - name: Attest the zip's build provenance\n"), /2 steps use actions\/attest/],
-  ['an attest step with no zip to attest', attestProblems, swap('subject-path: dist/*.zip', 'subject-path: dist/SHA256SUMS.txt'), /no longer has the zip as its subject/],
+  ['an attest step on any event but a pull request', attestProblems, swapNth("github.event_name == 'push'", "github.event_name != 'pull_request'", 3), /the attest step's condition/],
+  ['a second attest step', attestProblems, swap("      - name: Attest the build provenance of the zip and the MSIX\n", "      - name: Attest early\n        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2\n        with:\n          subject-path: dist/*.zip\n\n      - name: Attest the build provenance of the zip and the MSIX\n"), /2 steps use actions\/attest/],
+  ['an attest step with no zip to attest', attestProblems, swap('            dist/*.zip\n', '            dist/SHA256SUMS.txt\n'), /subjects are/],
+  ['an attest step that leaves out the MSIX', attestProblems, swap('            msix/*.msix\n', ''), /subjects are \["dist\/\*\.zip"\]/],
+  ['an attest step that names one subject in one line', attestProblems, swap('          subject-path: |\n            dist/*.zip\n            msix/*.msix\n', '          subject-path: dist/*.zip\n'), /subjects are \[\]/],
   // 6. The publish job needs the Windows smoke of the same run.
   ['a publish job that does not name the smoke job', publishProblems, swap('needs: [attest, smoke]', 'needs: [attest]'), /does not need the smoke job/],
   ['a publish job that does not wait for the attest job', jobProblems, swap('needs: [attest, smoke]', 'needs: [smoke]'), /the publish job needs/],
@@ -567,7 +640,7 @@ const BROKEN = [
   ["a Poppler install that is not windows-smoke.yml's", sharedProblems, swap('-Filter pdftoppm.exe', '-Filter pdftotext.exe'), /Install Poppler for the matter's reset is not the line-for-line text/],
   ['an install of the lockfile in the smoke job that is not windows-smoke.yml\'s', sharedProblems, swapNth('run: npm ci --ignore-scripts --omit=optional', 'run: npm ci', 1), /the smoke job's step Install from the lockfile is not the line-for-line text/],
   // Build issue 251: the zip holds no demo, so the build job makes none and installs nothing for one.
-  ['a demo root handed to the build again', buildProblems, swap('run: node tools/build-portable "$env:RUNNER_TEMP\\electron" "$env:RUNNER_TEMP\\dist"', 'run: node tools/build-portable "$env:RUNNER_TEMP\\electron" "$env:RUNNER_TEMP\\demo" "$env:RUNNER_TEMP\\dist"'), /no longer builds with tools\/build-portable on the Electron folder alone/],
+  ['a demo root handed to the build again', buildProblems, swap('run: node tools/build-portable --folder-only "$env:RUNNER_TEMP\\electron" "$env:RUNNER_TEMP\\app"', 'run: node tools/build-portable --folder-only "$env:RUNNER_TEMP\\electron" "$env:RUNNER_TEMP\\demo" "$env:RUNNER_TEMP\\app"'), /no longer builds the app folder with tools\/build-portable on the Electron folder alone/],
   ['a demo reset in the build job', buildProblems, swap('      - name: Build the zip\n', '      - name: Make the matter\n        run: node tools/demo-reset "$env:RUNNER_TEMP\\smoke-root\\matter"\n\n      - name: Build the zip\n'), /the build job runs tools\/demo-reset, and the zip holds no demo/],
   ['a Poppler version in the build job', buildProblems, swap('    runs-on: windows-latest\n    timeout-minutes: 30\n    defaults:\n      run:\n        shell: pwsh\n    steps:\n      # The attest', '    runs-on: windows-latest\n    timeout-minutes: 30\n    defaults:\n      run:\n        shell: pwsh\n    env:\n      POPPLER_VERSION: "25.07.0-0"\n    steps:\n      # The attest'), /the build job names Poppler, and the zip holds no demo: POPPLER_VERSION/],
   ['a Poppler install in the build job', buildProblems, swap('      - name: Read the pinned Electron version\n', '      - name: Get pdftoppm\n        run: winget install oschwartz10612.Poppler\n\n      - name: Read the pinned Electron version\n'), /the build job names Poppler, and the zip holds no demo: run: winget install oschwartz10612\.Poppler/],
@@ -586,9 +659,27 @@ const BROKEN = [
   ['the check of the release notes after the release is made', publishProblems, (t) => swap(NOTES_CHECK, '')(t).replace(/( {10}gh release create .*\n)/, (made) => made + NOTES_CHECK), /script of the step "Publish the release with gh" differs/],
   ['no checkout for the notes file in the publish job', stepListProblems, swapNth('      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          persist-credentials: false\n', '', 2), /the publish job's steps are/],
   ['a publish job that runs on a manual run', jobProblems, swap("\n    if: ${{ github.event_name == 'push' }}\n", '\n'), /the publish job has the condition null/],
-  ['a publish job with a condition on another event', jobProblems, swapNth("github.event_name == 'push'", "github.event_name == 'workflow_dispatch'", 3), /the publish job has the condition/],
+  ['a publish job with a condition on another event', jobProblems, swapNth("github.event_name == 'push'", "github.event_name == 'workflow_dispatch'", 4), /the publish job has the condition/],
   ['a release made in a step with no run block', publishProblems, swap('        run: |\n          set -euo pipefail\n          notes=', '        run: true\n          # notes='), /has no run block/],
   ['a publish step with no token for gh', publishProblems, swap('          GH_TOKEN: ${{ github.token }}\n', ''), /no longer sets GH_TOKEN/],
+  // Build issue 254. A tag push with a Store identity variable unset fails the first job, with one line, and only a tag push.
+  ['no refusal of an unset identity variable', stepListProblems, swap(`- name: ${REFUSE_IDENTITY}`, '- name: Look at the variables'), /the build job's steps are/],
+  ['the refusal of an unset identity variable moved after the package is built', stepListProblems, moveStepAfter(REFUSE_IDENTITY, 'Build the MSIX'), /the build job's steps are/],
+  ['the identity refusal that a manual run meets too', gateProblems, swapNth("        if: ${{ github.event_name == 'push' }}\n        env:\n", '        env:\n', 1), /differs at line 2/],
+  ['an identity refusal that reads a secret for a variable', gateProblems, swapNth('MSIX_PUBLISHER: ${{ vars.MSIX_PUBLISHER }}', 'MSIX_PUBLISHER: ${{ secrets.MSIX_PUBLISHER }}', 0), /differs at line 5/],
+  ['an identity refusal that looks at two of the three variables', gateProblems, swap("'MSIX_PUBLISHER', 'MSIX_PUBLISHER_DISPLAY_NAME' |", "'MSIX_PUBLISHER' |"), /differs at line 8/],
+  ['an identity refusal that lets a blank variable pass', gateProblems, swap('[string]::IsNullOrWhiteSpace', '[string]::IsNullOrEmpty'), /differs at line 8/],
+  ['an identity refusal that prints its error and goes on', gateProblems, swapNth('"; exit 1 }', '" }', 2), /differs at line 9/],
+  // Build issue 254. The package is made from the app folder, with test values on a manual run alone.
+  ['the test values on a tag push', msixProblems, swap("-ceq 'workflow_dispatch'", "-cne 'workflow_dispatch'"), /the step "Build the MSIX" differs/],
+  ['the test values on every run', msixProblems, swap("if ($env:GITHUB_EVENT_NAME -ceq 'workflow_dispatch') {", 'if ($true) {'), /the step "Build the MSIX" differs/],
+  ['a package built from another folder than the zip', msixProblems, swap('node tools/build-msix "$env:RUNNER_TEMP\\app"', 'node tools/build-msix "$env:RUNNER_TEMP\\other"'), /the step "Build the MSIX" differs/],
+  ['an identity value written into the command', msixProblems, swap('--publisher "$env:MSIX_PUBLISHER"', '--publisher "CN=Someone"'), /the step "Build the MSIX" differs/],
+  ['no upload of the MSIX', stepListProblems, swap('- name: Keep the MSIX', '- name: Leave the MSIX'), /the build job's steps are/],
+  ['an upload of the MSIX only for a tag push', msixProblems, swap('      - name: Keep the MSIX\n', "      - name: Keep the MSIX\n        if: ${{ github.event_name == 'push' }}\n"), /the upload of the MSIX has a condition/],
+  ['an upload that is not an error when the MSIX is missing', msixProblems, swap('path: ${{ runner.temp }}\\msix\n          if-no-files-found: error', 'path: ${{ runner.temp }}\\msix\n          if-no-files-found: warn'), /no longer holds if-no-files-found: error/],
+  ['an attest job that fetches the zip artefact as the MSIX', artefactProblems, swap('name: release-msix\n          path: msix', 'name: release-zip\n          path: msix'), /the attest job fetches the MSIX artefact/],
+  ['an MSIX attached to the release', releaseAssetProblems, swap('gh release create "$GITHUB_REF_NAME" "release/$ASSET"', 'gh release create "$GITHUB_REF_NAME" msix/*.msix "release/$ASSET"'), /names the MSIX/],
   // Ruling 12. A tag push in a repository that is not public fails the first job, with one line.
   ['no refusal of a tag push in a repository that is not public', stepListProblems, swap(`- name: ${REFUSE_PRIVATE}`, '- name: Look at the repository'), /the build job's steps are/],
   ['the refusal of a private repository moved after the build', stepListProblems, moveStepAfter(REFUSE_PRIVATE, 'Build the zip'), /the build job's steps are/],
@@ -653,6 +744,10 @@ test('each guard of the workflow, broken once in a copy of its text, is named by
     assert.ok(problems.length > 0, `${what}: ${check.name} found nothing`);
     assert.ok(problems.some((p) => message.test(p)), `${what}: ${check.name} gave ${json(problems)}`);
   }
+});
+
+test('the workflow builds the Store package of build issue 254 from the folder of the zip and attests it and never publishes it', () => {
+  for (const check of [stepListProblems, gateProblems, buildProblems, artefactProblems, attestProblems, msixProblems, releaseAssetProblems]) assert.deepEqual(check(text), [], check.name);
 });
 
 test('a comment at the left edge does not end a block of the workflow', () => {

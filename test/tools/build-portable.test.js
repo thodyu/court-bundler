@@ -15,9 +15,9 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const { root: REPO, tempDir, writeFile, runTool } = require('./helpers');
+const { root: REPO, tempDir, writeFile, runTool, filesUnder } = require('./helpers');
 const { readEntries, extract, zipEntry, zipToBuffer } = require('../../tools/lib/zip');
-const { APP_FILES, DEMO, buildPortable, traceRequires } = require('../../tools/lib/portable');
+const { APP_FILES, DEMO, buildPortable, buildAppFolder, zipAppFolder, traceRequires } = require('../../tools/lib/portable');
 const { ICON, ICON_DARK, FRAMES, readIco } = require('../../tools/lib/icon');
 const { checkElectron, PIN_COMMAND } = require('../../tools/lib/electron');
 const { writeExeIcon } = require('../../tools/lib/exe-icon');
@@ -556,12 +556,29 @@ test('tools/build-portable lets an error that is no refusal surface as itself, w
   assert.match(r.stderr, /\n\s+at /, 'the stack is shown');
 });
 
-const USAGE = 'usage: node tools/build-portable <electron folder> <output folder>';
+const USAGE = [
+  'usage: node tools/build-portable <electron folder> <output folder>',
+  '       node tools/build-portable --folder-only <electron folder> <app folder>',
+  '       node tools/build-portable --from-folder <app folder> <output folder>',
+].join('\n');
 for (const args of [[], ['a'], ['a', 'b', 'c', 'd'], ['--root', 'a'], ['--root', 'a', 'b']]) {
   test(`tools/build-portable with the arguments [${args.join(' ')}] is a usage error with exit 2`, () => {
     const r = runTool('build-portable', args);
     assert.equal(r.status, 2);
     assert.match(r.stderr, new RegExp(`^build-portable: .*\\n${USAGE}\\n$`));
+    assert.equal(r.stdout, '');
+  });
+}
+
+for (const [args, option] of [
+  [['a', 'b', '--from-folder'], '--from-folder'],
+  [['--folder-only', '--from-folder', 'a', 'b'], '--from-folder'],
+  [['a', '--folder-only', 'b'], '--folder-only'],
+]) {
+  test(`tools/build-portable with [${args.join(' ')}] says that ${option} is out of place`, () => {
+    const r = runTool('build-portable', args);
+    assert.equal(r.status, 2);
+    assert.equal(r.stderr, `build-portable: ${option} goes first, and only one of --folder-only and --from-folder can be given\n${USAGE}\n`);
     assert.equal(r.stdout, '');
   });
 }
@@ -577,6 +594,106 @@ test('tools/build-portable with the old three arguments is a usage error with ex
   assert.equal(r.stderr, `build-portable: was given 3 folders, and the demo root is gone: the zip holds no demo, so give the Electron folder and the output folder only\n${USAGE}\n`);
   assert.equal(r.stdout, '');
   assert.equal(fs.existsSync(s.output), false, 'nothing was built');
+});
+
+// Build issue 254: the folder the zip is made from can be built without zipping it, so that the Store package is made from
+// the same folder, and the zip is then made from it.
+const folderOf = (s, output = path.join(s.base, 'app')) => {
+  const made = buildAppFolder({ electronFolder: s.electronFolder, output, root: s.root });
+  return { ...made, folder: output };
+};
+const zipOf = (s, folder, output = s.output) => zipAppFolder({ folder, output, root: s.root });
+
+test('the app folder is built without a zip and holds the files the zip of one build holds with Court Bundler.exe at the pinned hash', (t) => {
+  const s = setup(t);
+  build(s);
+  const made = folderOf(s);
+  assert.deepEqual(filesUnder(made.folder), fileNames(fs.readFileSync(path.join(s.output, BUILT))));
+  assert.equal(sha256(fs.readFileSync(path.join(made.folder, 'Court Bundler.exe'))), s.pin.courtBundlerExeSha256);
+  assert.equal(made.exeSha256, s.pin.courtBundlerExeSha256);
+  assert.equal(made.electronExeSha256, s.pin.electronExeSha256);
+  assert.deepEqual(fs.readdirSync(s.base).sort(), ['app', 'download', 'out', 'repo'], 'no staging folder is left');
+});
+
+test('the zip made from a folder built first is byte for byte the zip one build makes and its SHA256SUMS.txt is the same', (t) => {
+  const s = setup(t);
+  build(s);
+  const output = path.join(s.base, 'out-2');
+  const result = zipOf(s, folderOf(s).folder, output);
+  assert.deepEqual(fs.readdirSync(output).sort(), [BUILT, 'SHA256SUMS.txt']);
+  for (const name of [BUILT, 'SHA256SUMS.txt']) assert.ok(fs.readFileSync(path.join(output, name)).equals(fs.readFileSync(path.join(s.output, name))), name);
+  assert.equal(result.exeSha256, s.pin.courtBundlerExeSha256);
+});
+
+test('a folder whose Court Bundler.exe is not at the pinned hash is not zipped', (t) => {
+  const s = setup(t);
+  const { folder } = folderOf(s);
+  fs.appendFileSync(path.join(folder, 'Court Bundler.exe'), 'x');
+  assert.throws(() => zipOf(s, folder), /^Error: Court Bundler\.exe has SHA-256 [0-9a-f]{64}, and the pin in .* names [0-9a-f]{64} for it$/);
+  assert.equal(fs.existsSync(s.output), false);
+});
+
+test('a folder that holds the demo or lacks the app is not zipped', (t) => {
+  const s = setup(t);
+  const { folder } = folderOf(s);
+  fs.mkdirSync(path.join(folder, DEMO));
+  assert.throws(() => zipOf(s, folder), /^Error: the app folder .* holds Court Bundler demo, and no release holds a demo$/);
+  fs.rmdirSync(path.join(folder, DEMO));
+  fs.rmSync(path.join(folder, 'resources', 'app', 'app', 'preload', 'preload.js'));
+  assert.throws(() => zipOf(s, folder), /^Error: resources\/app fails the require check at 1 place/);
+  assert.equal(fs.existsSync(s.output), false);
+});
+
+test('a zip is not written inside the folder it is made from', (t) => {
+  const s = setup(t);
+  const { folder } = folderOf(s);
+  assert.throws(() => zipOf(s, folder, path.join(folder, 'out')), /^Error: the output folder .* lies inside the app folder$/);
+  assert.equal(fs.existsSync(path.join(folder, 'out')), false);
+  // Windows holds names that differ only in case as one, so APP/out lies inside app there.
+  const otherCase = path.join(path.dirname(folder), path.basename(folder).toUpperCase(), 'out');
+  assert.throws(() => zipOf(s, folder, otherCase), /^Error: the output folder .* lies inside the app folder$/);
+  assert.equal(fs.existsSync(otherCase), false);
+});
+
+test('an app folder that exists is refused and a refused folder build leaves nothing behind', (t) => {
+  const s = setup(t);
+  const output = path.join(s.base, 'app');
+  writeFile(path.join(output, 'keep.txt'), 'mine');
+  assert.throws(() => folderOf(s, output), /^Error: the output folder .* already exists\. Name a new one\.$/);
+  assert.deepEqual(fs.readdirSync(output), ['keep.txt']);
+  const bad = setup(t, { pin: (p) => ({ ...p, electronExeSha256: 'f'.repeat(64) }) });
+  assert.throws(() => folderOf(bad, path.join(bad.base, 'new-parent', 'app')), /^Error: electron\.exe has SHA-256 /);
+  assert.deepEqual(fs.readdirSync(bad.base).sort(), ['download', 'repo']);
+});
+
+for (const [mode, args, message] of [
+  ['--folder-only', ['a'], 'needs 2 folders, and was given 1'],
+  ['--folder-only', ['a', 'b', 'c'], 'needs 2 folders, and was given 3'],
+  ['--from-folder', ['a'], 'needs 2 folders, and was given 1'],
+]) {
+  test(`tools/build-portable ${mode} with ${args.length} folders is a usage error that says how many it was given`, () => {
+    const r = runTool('build-portable', [mode, ...args]);
+    assert.equal(r.status, 2);
+    assert.equal(r.stderr, `build-portable: ${message}\n${USAGE}\n`);
+    assert.equal(r.stdout, '');
+  });
+}
+
+test('tools/build-portable --folder-only reads the Electron folder first and refuses with one line', (t) => {
+  const s = setup(t);
+  const r = runTool('build-portable', ['--folder-only', s.electronFolder, s.output]);
+  assert.equal(r.status, 1, r.stderr);
+  assert.match(r.stderr, /^build-portable: electron-v44\.5\.1-win32-x64\.zip has SHA-256 [0-9a-f]{64}, and the pin in .* names [0-9a-f]{64}\n$/);
+  assert.equal(fs.existsSync(s.output), false);
+});
+
+test('tools/build-portable --from-folder reads the app folder first and refuses with one line', (t) => {
+  const s = setup(t);
+  const { folder } = folderOf(s);
+  const r = runTool('build-portable', ['--from-folder', folder, s.output]);
+  assert.equal(r.status, 1, r.stderr);
+  assert.match(r.stderr, /^build-portable: Court Bundler\.exe has SHA-256 [0-9a-f]{64}, and the pin in .* names [0-9a-f]{64} for it\n$/);
+  assert.equal(fs.existsSync(s.output), false);
 });
 
 // The cases below build from this repository, with the synthetic Electron zip and a pin for it.
@@ -598,8 +715,6 @@ function buildFromRepo(t) {
   }
   return repoBuild;
 }
-
-const filesUnder = (dir) => fs.readdirSync(dir, { recursive: true }).map((f) => f.split(path.sep).join('/')).filter((f) => fs.statSync(path.join(dir, f)).isFile());
 
 test('built from this repository, every require from main.js and the preload lands inside resources/app (R5)', (t) => {
   const app = buildFromRepo(t);

@@ -1,0 +1,63 @@
+#!/usr/bin/env node
+'use strict';
+
+// Builds the Store package of build issue 254, Court Bundler <version> Windows.msix, from the app folder that
+// tools/build-portable --folder-only made, which is the folder the portable zip is made from (tools/lib/msix.js). It
+// writes AppxManifest.xml from tools/msix/AppxManifest.xml with the three identity values it is given and, for the
+// x.y.z of package.json, the version (x+1).y.z.0, and packs with MakeAppx of the Windows SDK 10.0.26100.0, with
+// /h SHA256. It is for Windows. The package is not signed, and nothing is downloaded.
+//
+// Usage: node tools/build-msix <app folder> <output folder> --identity-name <Package/Identity/Name> --publisher <Publisher> --publisher-display-name <PublisherDisplayName>
+//
+// <app folder>     what tools/build-portable --folder-only made. It is only read.
+// <output folder>  must not exist yet. It ends holding the package.
+// The three identity values are those of Partner Center's product identity page. Each is needed, once.
+// Exit 0 on a build, 1 on a refusal, 2 on a usage error, which includes an identity value that is missing, empty or
+// given twice and an input the tool does not know. A refusal and a usage error are each one line starting
+// build-msix:. MakeAppx's own lines come before a refusal that it ended badly. Any other error is shown as Node shows
+// it, with its stack, and exit 1.
+
+const { IDENTITY, checkIdentity, buildMsix } = require('./lib/msix');
+const { BuildError } = require('./lib/portable');
+
+const USAGE = 'usage: node tools/build-msix <app folder> <output folder> --identity-name <Package/Identity/Name> --publisher <Publisher> --publisher-display-name <PublisherDisplayName>';
+
+function usage(message) {
+  console.error(`build-msix: ${message} (${USAGE})`);
+  process.exit(2);
+}
+
+const args = process.argv.slice(2);
+const folders = [];
+const identity = {};
+for (let i = 0; i < args.length; i++) {
+  if (!args[i].startsWith('--')) {
+    folders.push(args[i]);
+    continue;
+  }
+  const input = IDENTITY.find((known) => known.option === args[i]);
+  if (!input) usage(`unknown input ${args[i]}`);
+  if (Object.hasOwn(identity, input.key)) usage(`${input.option} is given twice`);
+  const value = args[++i];
+  if (value === undefined || value.startsWith('--')) usage(`${input.option} is missing`);
+  identity[input.key] = value;
+}
+try {
+  checkIdentity(identity);
+} catch (error) {
+  if (!(error instanceof BuildError)) throw error;
+  usage(error.message);
+}
+if (folders.length !== 2) usage(`needs 2 folders, and was given ${folders.length}`);
+
+try {
+  const [folder, output] = folders;
+  const built = buildMsix({ folder, output, identity });
+  console.log(`wrote ${built.msixPath}`);
+  console.log(`sha256 ${built.msixSha256}, version ${built.version}`);
+  console.log(`Court Bundler.exe sha256 ${built.exeSha256}, which matches tools/electron-pin.json`);
+} catch (error) {
+  if (!(error instanceof BuildError)) throw error;
+  console.error(`build-msix: ${error.message}`);
+  process.exit(1);
+}

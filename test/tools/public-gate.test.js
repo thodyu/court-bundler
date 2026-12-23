@@ -420,11 +420,12 @@ test('an allowed binary file is still searched for a name', withStub, (t) => {
 
 // Build issue 206, rulings 6 and 10, and build issue 207, ruling 5: the repository's own allow-list lets the logo's binary
 // files through, the app's icon with its file for a dark title bar (build issue 234, ruling 8), the README headers for
-// GitHub's light and dark themes, the social card and the README's screenshot of the check report, as they are, and
+// GitHub's light and dark themes, the social card, the README's screenshot of the check report and the Store package's
+// three images (build issue 254), as they are, and
 // still finds a binary file it does not list beside them.
-test("the repository's allow-list lets the two icon files and the two README headers and the social card and the README screenshot through and finds an unlisted PNG beside them", withStub, (t) => {
+test("the repository's allow-list lets the two icon files and the README headers and social card and screenshot and the three Store images through and finds an unlisted PNG beside them", withStub, (t) => {
   const s = setup(t);
-  const SHIPPED = ['app/main/court-bundler.ico', 'app/main/court-bundler-dark.ico', 'docs/logo/readme-header.png', 'docs/logo/readme-header-dark.png', 'docs/logo/social-card.png', 'docs/screenshots/check-report.png'];
+  const SHIPPED = ['app/main/court-bundler.ico', 'app/main/court-bundler-dark.ico', 'docs/logo/readme-header.png', 'docs/logo/readme-header-dark.png', 'docs/logo/social-card.png', 'docs/screenshots/check-report.png', 'tools/msix/Assets/StoreLogo.png', 'tools/msix/Assets/Square150x150Logo.png', 'tools/msix/Assets/Square44x44Logo.png'];
   const own = fs.readFileSync(path.join(ROOT, 'tools/public-gate-allow.txt'), 'utf8');
   assert.deepEqual(own.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#')), SHIPPED);
   writeFile(path.join(s.tree, 'tools/public-gate-allow.txt'), own);

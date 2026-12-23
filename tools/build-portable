@@ -10,9 +10,15 @@
 // Court Bundler.exe it made against the pin's hash of the built exe. Nothing is downloaded, and no system zip tool is called.
 //
 // Usage: node tools/build-portable <electron folder> <output folder>
+//        node tools/build-portable --folder-only <electron folder> <app folder>
+//        node tools/build-portable --from-folder <app folder> <output folder>
 //
 // <electron folder>  holds the hand-saved electron-v<version>-win32-x64.zip and SHASUMS256.txt.
 // <output folder>    must not exist yet. It ends holding the zip and SHA256SUMS.txt.
+// <app folder>       what the zip holds, unzipped. --folder-only makes it, at a path that does not exist yet,
+//                    and writes no zip. --from-folder reads it, checks its Court Bundler.exe against the pin,
+//                    and writes the zip. The release workflow uses the two so that tools/build-msix packs the
+//                    folder the zip is made from (build issue 254).
 // The build no longer takes a demo root. A call with three folders, the old form with the demo root between
 // the other two, is a usage error that says the demo root is gone, and builds nothing. A call with any other
 // number of folders is a usage error that says how many it was given.
@@ -21,29 +27,50 @@
 // error is shown as Node shows it, with its stack, and exit 1. A build that passes names on stderr,
 // in a line starting note:, each ES module the require check did not read.
 
-const { buildPortable, BuildError } = require('./lib/portable');
+const { buildPortable, buildAppFolder, zipAppFolder, BuildError } = require('./lib/portable');
 const { ElectronCheckError } = require('./lib/electron');
 const { ZipError } = require('./lib/zip');
 
 function usage(message) {
   console.error(`build-portable: ${message}`);
   console.error('usage: node tools/build-portable <electron folder> <output folder>');
+  console.error('       node tools/build-portable --folder-only <electron folder> <app folder>');
+  console.error('       node tools/build-portable --from-folder <app folder> <output folder>');
   process.exit(2);
 }
 
 const args = process.argv.slice(2);
+const mode = args[0] === '--folder-only' || args[0] === '--from-folder' ? args.shift() : null;
 const option = args.find((a) => a.startsWith('--'));
+if (option === '--folder-only' || option === '--from-folder') usage(`${option} goes first, and only one of --folder-only and --from-folder can be given`);
 if (option) usage(`unknown option ${option}`);
-if (args.length === 3) usage('was given 3 folders, and the demo root is gone: the zip holds no demo, so give the Electron folder and the output folder only');
+if (mode === null && args.length === 3) usage('was given 3 folders, and the demo root is gone: the zip holds no demo, so give the Electron folder and the output folder only');
 if (args.length !== 2) usage(`needs 2 folders, and was given ${args.length}`);
 
-try {
-  const [electronFolder, output] = args;
-  const built = buildPortable({ electronFolder, output });
+const printZip = (built) => {
   console.log(`wrote ${built.zipPath}`);
   console.log(`sha256 ${built.zipSha256}, ${built.bytes} bytes, ${built.entries} entries`);
-  console.log(`electron.exe sha256 ${built.electronExeSha256}, as Electron published it, which matches tools/electron-pin.json`);
-  console.log(`Court Bundler.exe sha256 ${built.exeSha256}, with the icon written into it, which matches tools/electron-pin.json`);
+};
+const printElectronExe = (built) => console.log(`electron.exe sha256 ${built.electronExeSha256}, as Electron published it, which matches tools/electron-pin.json`);
+
+try {
+  const [input, output] = args;
+  let built;
+  if (mode === '--folder-only') {
+    built = buildAppFolder({ electronFolder: input, output });
+    console.log(`wrote the app folder ${built.folder}`);
+    printElectronExe(built);
+    console.log(`Court Bundler.exe sha256 ${built.exeSha256}, with the icon written into it, which matches tools/electron-pin.json`);
+  } else if (mode === '--from-folder') {
+    built = zipAppFolder({ folder: input, output });
+    printZip(built);
+    console.log(`Court Bundler.exe sha256 ${built.exeSha256}, which matches tools/electron-pin.json`);
+  } else {
+    built = buildPortable({ electronFolder: input, output });
+    printZip(built);
+    printElectronExe(built);
+    console.log(`Court Bundler.exe sha256 ${built.exeSha256}, with the icon written into it, which matches tools/electron-pin.json`);
+  }
   // A note, not a refusal, so it does not take the refusal's prefix.
   for (const file of built.unread) console.error(`note: the require check did not read ${file}, an ES module, so its imports were not followed`);
 } catch (error) {

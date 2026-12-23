@@ -8,7 +8,7 @@ MUTANT_CMD=(node --test --test-name-pattern={cases} test/tools/public-gate.test.
 
 A=tools/public-gate-allow.txt
 
-OWN="the repository's allow-list lets the two icon files and the two README headers and the social card and the README screenshot through and finds an unlisted PNG beside them"
+OWN="the repository's allow-list lets the two icon files and the README headers and social card and screenshot and the three Store images through and finds an unlisted PNG beside them"
 
 row A_CARD "$OWN" $A 'docs/logo/social-card.png
 ' ''
@@ -24,4 +24,11 @@ row A_EXTRA "$OWN" $A 'docs/logo/social-card.png
 ' 'docs/logo/social-card.png
 docs/logo/lockup.png
 '
+# The Store package's three images (build issue 254), each left off the list.
+row A_STORE "$OWN" $A 'tools/msix/Assets/StoreLogo.png
+' ''
+row A_TILE "$OWN" $A 'tools/msix/Assets/Square150x150Logo.png
+' ''
+row A_APPICON "$OWN" $A 'tools/msix/Assets/Square44x44Logo.png
+' ''
 row G_ALLOWED "$OWN" tools/lib/public-gate.js 'if (isBinaryFile(file, bytes) && !allowed.has(file)) findings.push' 'if (isBinaryFile(file, bytes) && !allowed.has(file) && !file.endsWith(".png")) findings.push'
