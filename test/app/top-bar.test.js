@@ -14,6 +14,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { boot } = require('./page-stand-in');
+const { releaseMarker } = require('../../tools/lib/smoke');
 
 const marker = (page) => page.element('release-marker').textContent;
 
@@ -52,6 +53,8 @@ test('the top bar shows the version the main process reads from package.json and
   await page.settle();
   assert.equal(marker(page), 'Public preview 9.8.7');
   assert.equal(early, 'Public preview');
+  // The Windows smoke driver waits for these words.
+  assert.equal(releaseMarker('9.8.7'), marker(page));
 });
 
 test('the top bar stays "Public preview" when the read of the facts is refused', async () => {
@@ -61,8 +64,8 @@ test('the top bar stays "Public preview" when the read of the facts is refused',
   assert.equal(marker(page), 'Public preview');
 });
 
-test('the top bar stays "Public preview" when the version in the facts is absent or null or empty', async () => {
-  for (const versions of [{}, { app: null }, { app: '' }]) {
+for (const [form, versions] of [['no version', {}], ['a null version', { app: null }], ['an empty version', { app: '' }]]) {
+  test(`the top bar stays "Public preview" when the facts give ${form}`, async () => {
     const page = boot({
       panelFacts: () => ({
         ok: true,
@@ -79,6 +82,6 @@ test('the top bar stays "Public preview" when the version in the facts is absent
     await page.settle();
     // The data panel was filled, so the script got past the facts.
     assert.equal(page.facts('electron')['Electron version'], '44.5.1');
-    assert.equal(marker(page), 'Public preview', JSON.stringify(versions));
-  }
-});
+    assert.equal(marker(page), 'Public preview');
+  });
+}

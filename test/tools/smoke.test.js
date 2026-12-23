@@ -223,6 +223,8 @@ test('an empty reading, no reading and a reading of the wrong kind are problems,
 test("the words the driver expects are in the app's own files: the panel's pass words, the plain notice, the status lines, the banner's declaration and the two windows' addresses", () => {
   // The smoke test starts the built Court Bundler.exe, so the pass words are those of the built exe's pinned hash (build issue 233).
   assert.equal(smoke.CHECKSUM_PASSES, 'matches the pinned hash of Court Bundler.exe');
+  // The release marker's words are held to the page's in test/app/top-bar.test.js, since the page's script adds the version.
+  assert.equal(smoke.releaseMarker('0.1.0'), 'Public preview 0.1.0');
   assert.ok(read('app/renderer/index.html').includes(`<p id="plain-notice">${smoke.PLAIN_NOTICE}</p>`));
   assert.ok(read('docs/spec.md').includes(`"${smoke.PLAIN_NOTICE}"`), 'the plain notice of spec section 12');
   const app = read('app/renderer/app.js');
@@ -230,13 +232,6 @@ test("the words the driver expects are in the app's own files: the panel's pass 
   assert.ok(read('engine/time/rules.js').includes('const BANNER ='));
   assert.equal(smoke.UI_URL, require('../../app/main/window').UI_URL);
   assert.ok(require('../../app/main/pdf-window').pdfUrl(7, 'Check report.pdf').startsWith(smoke.PDF_PREFIX));
-});
-
-// The page holds the release marker's words alone, and its script adds the version the data panel's facts give.
-test("the release marker the driver expects is the page's words with the version its script adds", () => {
-  assert.ok(read('app/renderer/index.html').includes('<p id="release-marker">Public preview</p>'));
-  assert.ok(read('app/renderer/app.js').includes(`\`${smoke.releaseMarker('${r.value.versions.app}')}\``));
-  assert.equal(smoke.releaseMarker('0.1.0'), 'Public preview 0.1.0');
 });
 
 // Build issue 219: the folder dialog's step waits for the words that say the matter is open. A page that has named who acts

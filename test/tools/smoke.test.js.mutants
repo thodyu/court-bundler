@@ -2,8 +2,7 @@
 # the drive waits for the status line to say "Opened the matter <name>." and no longer for an empty line, and its problem line
 # says what it read against those words. Each row breaks the drive in one way, and the case named in the row must go red. The
 # waits after the start-up read and after Refresh stay on an empty line, and the file's other cases are older than this table
-# and have no rows. The last rows are build issue 256's: the release marker the driver expects is the page's words with the
-# version the page's script adds.
+# and have no rows.
 # Run with a broken-copy runner that reads this table. The runner is not in this repository.
 MUTANT_TREE=../..
 MUTANT_CMD=(node --test --test-name-pattern={cases} test/tools/smoke.test.js)
@@ -80,9 +79,3 @@ row D_MATTER_FROM_ZIP "$TAKES" $D 'const matter = path.resolve(given.matter);' "
 row D_MATTER_NOT_REFUSED "$TAKES" $D 'exe, out, matter, repo: REPO, stat' 'exe, out, repo: REPO, stat'
 row D_OUTPUT_IN_ZIP "$TAKES" $D 'outputDir: path.join(matter, OUTPUT)' 'outputDir: path.join(folder, OUTPUT)'
 row D_USAGE_WORDS "$USAGE" $D '--out <new folder> --matter <matter folder>'"'"');' '--out <new folder>'"'"');'
-
-# The release marker's words in the page and in the script that adds the version (build issue 256).
-MARKER="the release marker the driver expects is the page's words with the version its script adds"
-row K_PAGE_TYPED "$MARKER" app/renderer/index.html '>Public preview</p>' '>Public preview 0.1.0</p>'
-row K_SCRIPT_WORDS "$MARKER" app/renderer/app.js 'textContent = `Public preview ${r.value.versions.app}`;' 'textContent = `Preview ${r.value.versions.app}`;'
-row K_DRIVER_WORDS "$MARKER" $S 'const releaseMarker = (version) => `Public preview ${version}`;' 'const releaseMarker = (version) => `Preview ${version}`;'

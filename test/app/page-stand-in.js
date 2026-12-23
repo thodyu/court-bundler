@@ -2,10 +2,10 @@
 
 // A stand-in for the app's page, for tests in Node of what only the page's
 // script does after load (app-page.test.js, check-page.test.js,
-// deadlines-page.test.js and working-page.test.js). The script
+// deadlines-page.test.js, working-page.test.js and top-bar.test.js). The script
 // (app/renderer/app.js) runs against a document that holds the ids of
-// index.html and nothing else, and a preload API that answers each call and
-// writes down what it was asked.
+// index.html and, of its words, the release marker's alone, and a preload API
+// that answers each call and writes down what it was asked.
 //
 // The stand-in does not draw, lay out or move focus as Chromium does, so what
 // it cannot tell, such as contrast, what Tab reaches and whether the focus
