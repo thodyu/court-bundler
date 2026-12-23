@@ -1,0 +1,31 @@
+# Broken copies of the guards build issue 254 added to .github/workflows/release.yml: a tag push with a Store identity
+# variable unset is refused, the app folder is built once and the zip and the MSIX are made from it, test values are
+# passed on a manual run alone, the MSIX is kept and attested beside the zip, and it is never a release asset. Each row
+# breaks the workflow in one way, and the case named in the row must go red. The test also breaks copies of the
+# workflow's text itself (its BROKEN table), which this table does not repeat. The workflow's older guards have no rows.
+# Run with a broken-copy runner that reads this table. The runner is not in this repository.
+MUTANT_TREE=../..
+MUTANT_CMD=(node --test --test-name-pattern={cases} test/tools/release-workflow.test.js)
+
+Y=.github/workflows/release.yml
+
+STORE='the workflow builds the Store package of build issue 254 from the folder of the zip and attests it and never publishes it'
+
+# The refusal of an unset identity variable: gone on a tag push, blind to one variable, or one that lets the job go on.
+row W_NO_REFUSAL "$STORE" $Y "if (\$unset) { Write-Output" "if (\$false) { Write-Output"
+row W_TWO_VARS "$STORE" $Y "'MSIX_PUBLISHER', 'MSIX_PUBLISHER_DISPLAY_NAME' |" "'MSIX_PUBLISHER' |"
+row W_GOES_ON "$STORE" $Y "these are unset: \$(\$unset -join ', ')\"; exit 1 }" "these are unset: \$(\$unset -join ', ')\" }"
+# The app folder is built once, and the zip and the package are made from it.
+row W_ZIP_AGAIN "$STORE" $Y '--from-folder "$env:RUNNER_TEMP\app"' '"$env:RUNNER_TEMP\electron"'
+row W_OTHER_FOLDER "$STORE" $Y 'node tools/build-msix "$env:RUNNER_TEMP\app"' 'node tools/build-msix "$env:RUNNER_TEMP\other"'
+# The test values are for a manual run alone.
+row W_TEST_VALUES "$STORE" $Y "-ceq 'workflow_dispatch'" "-cne 'workflow_dispatch'"
+# The package is kept as its own artefact and attested beside the zip.
+row W_NOT_KEPT "$STORE" $Y '- name: Keep the MSIX' '- name: Leave the MSIX'
+row W_NOT_ATTESTED "$STORE" $Y '            msix/*.msix
+' ''
+row W_OTHER_ARTEFACT "$STORE" $Y 'name: release-msix
+          path: msix' 'name: release-zip
+          path: msix'
+# The package is attached to the release.
+row W_RELEASED "$STORE" $Y 'release/SHA256SUMS.txt --verify-tag' 'release/SHA256SUMS.txt msix/*.msix --verify-tag'

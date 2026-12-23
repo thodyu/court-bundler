@@ -1,29 +1,34 @@
-# Builds the portable Windows zip of a release (build issue 200) on a GitHub-hosted Windows runner, smoke-tests
-# that same zip, attests its build provenance and publishes it with its SHA256SUMS.txt, so that no
-# release is built by hand. It has four jobs, each waiting for the one before it:
+# Builds the portable Windows zip of a release (build issue 200) and its Store package (build issue 254) on a
+# GitHub-hosted Windows runner, smoke-tests that same zip, attests the build provenance of the zip and the
+# package, and publishes the zip with its SHA256SUMS.txt, so that no release is built by hand. It has four
+# jobs, each waiting for the one before it:
 #
-#   build    on a tag push, begins with two refusals, each an error of one line: the repository is
-#            not public, or the tag is not v and the version of package.json, so that no release is
-#            made without its attestation or under the wrong tag. Then it fetches the pinned Electron release, checks
-#            its zip against SHASUMS256.txt and the committed tools/electron-pin.json, runs
-#            tools/build-portable and keeps the zip and its SHA256SUMS.txt as the artefact
-#            release-zip. The zip holds the app, Electron and its licence files only, and no demo
-#            (build issue 251). A manual run is not refused for either reason.
+#   build    on a tag push, begins with three refusals, each an error of one line: the repository is
+#            not public, the tag is not v and the version of package.json, or a repository variable
+#            of the Store identity is unset, so that no release is made without its attestation, under
+#            the wrong tag or with no identity. Then it fetches the pinned Electron release, checks
+#            its zip against SHASUMS256.txt and the committed tools/electron-pin.json, and builds the
+#            app folder with tools/build-portable. From that one folder tools/build-portable makes the
+#            zip, kept with its SHA256SUMS.txt as the artefact release-zip, and tools/build-msix makes
+#            the unsigned MSIX, kept as the artefact release-msix. The folder holds the app, Electron
+#            and its licence files only, and no demo (build issue 251). A manual run is not refused for
+#            any of the three, and builds the MSIX with test identity values written in its step.
 #   smoke    fetches that artefact, checks the zip against its SHA256SUMS.txt, extracts it outside the
 #            checkout, makes a demo matter outside the zip and the checkout with tools/demo-reset
 #            (which needs Poppler, installed in this job and nowhere else) and runs
 #            tools/smoke-windows on the extracted Court Bundler.exe with that matter, as
 #            windows-smoke.yml does. The zip it tests is the zip that is published.
-#   attest   attests the zip's build provenance. The step runs only on a push of a tag in a public
-#            repository, since GitHub offers artifact attestation on a private repository under
-#            Enterprise only.
+#   attest   attests the build provenance of the zip and the MSIX. The step runs only on a push of a tag
+#            in a public repository, since GitHub offers artifact attestation on a private repository
+#            under Enterprise only.
 #   publish  runs only on a push of a tag. It names the files as GitHub keeps them, writes the release's
 #            SHA256SUMS.txt for the zip and makes the release with the gh command on the runner, with
-#            the body docs/release-notes/<tag>.md. It fails when that file is missing.
+#            the body docs/release-notes/<tag>.md. It fails when that file is missing. The MSIX is not a
+#            release asset, since nobody can install it unsigned.
 #
-# It runs on a tag named v* and by hand, and on nothing else. A run by hand builds and smoke-tests a
-# release candidate and keeps the zip and SHA256SUMS.txt as a workflow artefact, and never attests or
-# publishes. GitHub runs a manual workflow only when the file is on the default branch. It does not run
+# It runs on a tag named v* and by hand, and on nothing else. A run by hand builds a release candidate,
+# smoke-tests its zip, keeps the zip with SHA256SUMS.txt and the MSIX as workflow artefacts, and never
+# attests or publishes. GitHub runs a manual workflow only when the file is on the default branch. It does not run
 # on a push of a branch or on a pull request. A tag also starts windows-smoke.yml, a run of its own,
 # which is not a gate here: the gate is this file's smoke job, on the zip that is published.
 #
@@ -35,6 +40,7 @@
 # was chosen, with the version in a comment. Poppler, which tools/demo-reset needs for state-agreed in
 # the smoke job's matter, is a pinned release download, checked against the sha256 that GitHub lists
 # for the file. The zip does not hold it, since the build copies only the app's own list of files.
+# The MSIX is packed with the MakeAppx that the Windows runner already holds, from the Windows SDK.
 
 name: release
 
@@ -78,6 +84,19 @@ jobs:
           $version = (Get-Content -Raw -LiteralPath package.json | ConvertFrom-Json).version
           if ($env:GITHUB_REF_NAME -cne "v$version") { Write-Output "::error::the tag is $env:GITHUB_REF_NAME, and package.json's version $version makes the tag v$version"; exit 1 }
 
+      # The Store package's identity comes from three repository variables, holding what Partner Center
+      # gives, so that no identity value is committed. tools/build-msix refuses an empty one too, but
+      # only after the whole download and build.
+      - name: Refuse a tag push with a Store identity variable unset
+        if: ${{ github.event_name == 'push' }}
+        env:
+          MSIX_IDENTITY_NAME: ${{ vars.MSIX_IDENTITY_NAME }}
+          MSIX_PUBLISHER: ${{ vars.MSIX_PUBLISHER }}
+          MSIX_PUBLISHER_DISPLAY_NAME: ${{ vars.MSIX_PUBLISHER_DISPLAY_NAME }}
+        run: |
+          $unset = @('MSIX_IDENTITY_NAME', 'MSIX_PUBLISHER', 'MSIX_PUBLISHER_DISPLAY_NAME' | Where-Object { [string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($_)) })
+          if ($unset) { Write-Output "::error::a tag push builds the Store package from repository variables, and these are unset: $($unset -join ', ')"; exit 1 }
+
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 24
@@ -111,20 +130,45 @@ jobs:
             if ($found.$field -ne $pinned.$field) { throw "tools/electron-pin.json names $field $($pinned.$field), and the checked zip has $($found.$field)" }
           }
 
-      # A SignPath step goes here, before the zip, once tools/build-portable can stop
-      # before it zips. Today it renames electron.exe to Court Bundler.exe, writes the app's icon into
-      # it, adds the app, zips and writes SHA256SUMS.txt in one command, so there is no
-      # Court Bundler.exe to sign before the zip is made. A signed exe would also not have the
-      # courtBundlerExeSha256 that tools/electron-pin.json holds, which the app's check, the smoke test
-      # and tools/net-watch.ps1 hold Court Bundler.exe to. The ticket that adds signing settles that.
+      # The app folder is what the zip and the MSIX both hold, built once, so that both have the same
+      # Court Bundler.exe.
+      - name: Build the app folder
+        run: node tools/build-portable --folder-only "$env:RUNNER_TEMP\electron" "$env:RUNNER_TEMP\app"
+
+      # A SignPath step goes here, between the app folder and the zip. A signed exe would not have the
+      # courtBundlerExeSha256 that tools/electron-pin.json holds, which the step that makes the zip,
+      # tools/build-msix, the app's check, the smoke test and tools/net-watch.ps1 hold Court Bundler.exe
+      # to. The ticket that adds signing settles that.
       - name: Build the zip
-        run: node tools/build-portable "$env:RUNNER_TEMP\electron" "$env:RUNNER_TEMP\dist"
+        run: node tools/build-portable --from-folder "$env:RUNNER_TEMP\app" "$env:RUNNER_TEMP\dist"
+
+      - name: Build the MSIX
+        env:
+          MSIX_IDENTITY_NAME: ${{ vars.MSIX_IDENTITY_NAME }}
+          MSIX_PUBLISHER: ${{ vars.MSIX_PUBLISHER }}
+          MSIX_PUBLISHER_DISPLAY_NAME: ${{ vars.MSIX_PUBLISHER_DISPLAY_NAME }}
+        run: |
+          if ($env:GITHUB_EVENT_NAME -ceq 'workflow_dispatch') {
+            # Test values, which name no Store identity, so that a manual run needs no repository variable.
+            $env:MSIX_IDENTITY_NAME = 'CourtBundler.TestValue'
+            $env:MSIX_PUBLISHER = 'CN=Court Bundler test value'
+            $env:MSIX_PUBLISHER_DISPLAY_NAME = 'Court Bundler test value'
+          }
+          node tools/build-msix "$env:RUNNER_TEMP\app" "$env:RUNNER_TEMP\msix" --identity-name "$env:MSIX_IDENTITY_NAME" --publisher "$env:MSIX_PUBLISHER" --publisher-display-name "$env:MSIX_PUBLISHER_DISPLAY_NAME"
 
       - name: Keep the zip and its SHA256SUMS.txt
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-zip
           path: ${{ runner.temp }}\dist
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Keep the MSIX
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-msix
+          path: ${{ runner.temp }}\msix
           if-no-files-found: error
           retention-days: 14
 
@@ -215,11 +259,19 @@ jobs:
           name: release-zip
           path: dist
 
-      - name: Attest the zip's build provenance
+      - name: Fetch the MSIX the build made
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-msix
+          path: msix
+
+      - name: Attest the build provenance of the zip and the MSIX
         if: ${{ github.event_name == 'push' && github.event.repository.visibility == 'public' }}
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: dist/*.zip
+          subject-path: |
+            dist/*.zip
+            msix/*.msix
 
   publish:
     name: publish

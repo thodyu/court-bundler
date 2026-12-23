@@ -34,23 +34,21 @@ row P_NO_ICON "$ICON" $P 'else fs.copyFileSync(path.join(from, rel), path.join(t
 row P_NO_DARK "$ICON" $P 'else fs.copyFileSync(path.join(from, rel), path.join(to, rel));' 'else if (!rel.endsWith('"'"'-dark.ico'"'"')) fs.copyFileSync(path.join(from, rel), path.join(to, rel));'
 
 # The icon is not written into the exe, or the exe is changed after it is.
-row P_NOT_WRITTEN "$BUILT,$ICON,$TWICE" $P '    fs.writeFileSync(path.join(unpacked, EXE), withIcon(electronExe, root));
+row P_NOT_WRITTEN "$BUILT,$ICON,$TWICE" $P '  fs.writeFileSync(path.join(unpacked, EXE), withIcon(electronExe, root));
 ' ''
-row P_EXE "$BUILT,$ICON" $P '    const exeSha256 = hashFile(path.join(unpacked, EXE));
-' '    const exeSha256 = hashFile(path.join(unpacked, EXE));
-    fs.appendFileSync(path.join(unpacked, EXE), Buffer.from([0]));
-'
+row P_EXE "$BUILT,$ICON" $P '  const exeSha256 = checkBuiltExe(path.join(unpacked, EXE),' '  fs.appendFileSync(path.join(unpacked, EXE), Buffer.from([0]));
+  const exeSha256 = checkBuiltExe(path.join(unpacked, EXE),'
 
 # Electron's own hash (ruling 2): not checked, checked against the built exe's pin, or checked only after the icon is written.
-row P_ELECTRON_OFF "$FIRST,$BEFORE,$ELECTRON" $P '    if (electronExeSha256 !== pin[PINS.electron.field]) refuse(' '    if (false) refuse('
-row P_ELECTRON_AFTER "$BEFORE" $P '    const electronExeSha256 = sha256(electronExe);
-    if (electronExeSha256 !== pin[PINS.electron.field]) refuse(' '    const electronExeSha256 = sha256(electronExe);
-    withIcon(electronExe, root);
-    if (electronExeSha256 !== pin[PINS.electron.field]) refuse('
-row P_ELECTRON_AS_BUILT "$FIRST" $P '    if (electronExeSha256 !== pin[PINS.electron.field]) refuse(' '    if (electronExeSha256 !== pin[PINS.electron.field] && sha256(withIcon(electronExe, root)) !== pin[PINS.built.field]) refuse('
+row P_ELECTRON_OFF "$FIRST,$BEFORE,$ELECTRON" $P '  if (electronExeSha256 !== pin[PINS.electron.field]) refuse(' '  if (false) refuse('
+row P_ELECTRON_AFTER "$BEFORE" $P '  const electronExeSha256 = sha256(electronExe);
+  if (electronExeSha256 !== pin[PINS.electron.field]) refuse(' '  const electronExeSha256 = sha256(electronExe);
+  withIcon(electronExe, root);
+  if (electronExeSha256 !== pin[PINS.electron.field]) refuse('
+row P_ELECTRON_AS_BUILT "$FIRST" $P '  if (electronExeSha256 !== pin[PINS.electron.field]) refuse(' '  if (electronExeSha256 !== pin[PINS.electron.field] && sha256(withIcon(electronExe, root)) !== pin[PINS.built.field]) refuse('
 
 # The built exe's pin (rulings 1 and 4): not checked, and a refusal that does not name the command that writes the pin.
-row P_BUILT_OFF "$OTHER,$PINNED" $P '    if (exeSha256 !== pin[PINS.built.field]) {' '    if (false) {'
+row P_BUILT_OFF "$OTHER,$PINNED" $P 'if (exeSha256 !== pin[PINS.built.field]) refuse(more(' 'if (false) refuse(more('
 row P_COMMAND "$OTHER" $P ' write the pin again with: ${PIN_COMMAND}`);' ' write the pin again`);'
 row P_PIN_FIELD "$LACKS" $P ', PINS.electron.field, PINS.built.field]) {' ', PINS.electron.field]) {'
 
@@ -84,25 +82,51 @@ FOLDED='two app file names that differ only in case are refused since Windows ho
 LONGS='two app file names that Windows folds to one by upper case (the long s and s) are refused'
 
 # A demo put in the zip, by the build itself: the zip's own list and its read-back both go red.
-row P_DEMO_ADDED "$NODEMO,$LISTED" $P '    copyApp(root, appDir);
-' '    copyApp(root, appDir);
-    fs.mkdirSync(path.join(unpacked, DEMO));
-    fs.writeFileSync(path.join(unpacked, DEMO, '"'"'x.txt'"'"'), '"'"'x'"'"');
+row P_DEMO_ADDED "$NODEMO,$LISTED" $P '  copyApp(root, appDir);
+' '  copyApp(root, appDir);
+  fs.mkdirSync(path.join(unpacked, DEMO));
+  fs.writeFileSync(path.join(unpacked, DEMO, '"'"'x.txt'"'"'), '"'"'x'"'"');
 '
 
 # An Electron zip that holds the demo's folder: not refused, and refused in words that do not say why.
-row P_DEMO_IN_ELECTRON "$IN_EMPTY,$IN_FOLDER,$IN_FILE" $P '    if (fs.lstatSync(path.join(unpacked, DEMO), { throwIfNoEntry: false })) refuse(' '    if (false) refuse('
-row P_DEMO_WORDS "$IN_EMPTY,$IN_FOLDER,$IN_FILE" $P 'and no release holds a demo`);' '`);'
+row P_DEMO_IN_ELECTRON "$IN_EMPTY,$IN_FOLDER,$IN_FILE" $P '  if (fs.lstatSync(path.join(unpacked, DEMO), { throwIfNoEntry: false })) refuse(' '  if (false) refuse('
+row P_DEMO_WORDS "$IN_EMPTY,$IN_FOLDER,$IN_FILE" $P 'the Electron zip holds ${DEMO}, and no release holds a demo`);' 'the Electron zip holds ${DEMO}`);'
 
 # The old call: a three-folder call that is not a usage error, one that does not say the demo root is gone, and the usage line that still names it.
-row B_THREE_ARGS "$OLD3" $B 'if (args.length === 3) usage(' 'if (false) usage('
+row B_THREE_ARGS "$OLD3" $B 'if (mode === null && args.length === 3) usage(' 'if (false) usage('
 row B_THREE_WORDS "$OLD3" $B 'and the demo root is gone: the zip holds no demo, so give' 'and the zip holds no demo, so give'
 row B_USAGE_LINE "$USAGE0,$USAGE1,$USAGE4,$OLD3" $B "<electron folder> <output folder>');" "<electron folder> <demo root> <output folder>');"
 row B_TWO_ONLY "$USAGE0,$USAGE1" $B 'if (args.length !== 2) usage(' 'if (args.length > 2) usage('
 row B_TWO_MORE "$USAGE4" $B 'if (args.length !== 2) usage(' 'if (args.length < 2) usage('
-row B_ARGS_ORDER "$REFUSES" $B 'const [electronFolder, output] = args;' 'const [output, electronFolder] = args;'
+row B_ARGS_ORDER "$REFUSES" $B 'built = buildPortable({ electronFolder: input, output });' 'built = buildPortable({ electronFolder: output, output: input });'
 
 # The names of the zip's entries.
 row P_UNSAFE_NAME "$UNSAFE" $P 'if (safeRelativePath(name) !== name) refuse(' 'if (false) refuse('
 row P_CASE_FOLD "$FOLDED,$LONGS" $P 'if (seen.has(key)) refuse(' 'if (false) refuse('
 row P_UPPER_KEY "$LONGS" $P 'const key = name.toUpperCase();' 'const key = name.toLowerCase();'
+
+# Build issue 254: the app folder is built with no zip, and the zip is made from it. A folder that is not the one the build
+# makes is not zipped, a refusal leaves nothing behind, and each form of the command reads its folders in order.
+FOLDER='the app folder is built without a zip and holds the files the zip of one build holds with Court Bundler.exe at the pinned hash'
+CHANGED='a folder whose Court Bundler.exe is not at the pinned hash is not zipped'
+DEMOAPP='a folder that holds the demo or lacks the app is not zipped'
+NESTED='a zip is not written inside the folder it is made from'
+CLEAN='an app folder that exists is refused and a refused folder build leaves nothing behind'
+KEPT='an output folder that already exists is refused and left as it was'
+PARENTS='a refusal after the output folder is made removes the parent folders the build made for it'
+ONLY1='tools/build-portable --folder-only with 1 folders is a usage error that says how many it was given'
+ONLY3='tools/build-portable --folder-only with 3 folders is a usage error that says how many it was given'
+ONLYREAD='tools/build-portable --folder-only reads the Electron folder first and refuses with one line'
+FROMREAD='tools/build-portable --from-folder reads the app folder first and refuses with one line'
+
+row F_EXE "$CHANGED" $P 'const exeSha256 = checkBuiltExe(exe, pin, pinPath, (actual, pinned)' 'const exeSha256 = hashFile(exe) || ((actual, pinned)'
+row F_DEMO "$DEMOAPP" $P 'if (fs.lstatSync(path.join(folder, DEMO), { throwIfNoEntry: false })) refuse(' 'if (false) refuse('
+row F_REQUIRE "$DEMOAPP" $P 'return { exeSha256, unread: checkRequires(path.join(folder, APP)) };' 'return { exeSha256, unread: [] };'
+row F_INSIDE "$NESTED" $P 'if (out === from || out.startsWith(`${from}${path.sep}`)) refuse(' 'if (false) refuse('
+row F_EXISTS "$CLEAN,$KEPT" $P 'if (fs.lstatSync(out, { throwIfNoEntry: false })) refuse(' 'if (false) refuse('
+row F_LEFT "$PARENTS,$CLEAN" $P '    fs.rmSync(out, { recursive: true, force: true });
+    removeMadeParents(' '    removeMadeParents('
+row F_STAGE "$FOLDER,$CLEAN" $P 'fs.rmSync(stage, { recursive: true, force: true });' ''
+row B_ONLY_COUNT "$ONLY1,$ONLY3" $B 'if (args.length !== 2) usage(' 'if (mode === null && args.length !== 2) usage('
+row B_ONLY_ORDER "$ONLYREAD" $B 'built = buildAppFolder({ electronFolder: input, output });' 'built = buildAppFolder({ electronFolder: output, output: input });'
+row B_FROM_ORDER "$FROMREAD" $B 'built = zipAppFolder({ folder: input, output });' 'built = zipAppFolder({ folder: output, output: input });'

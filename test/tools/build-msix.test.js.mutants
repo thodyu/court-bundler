@@ -1,0 +1,94 @@
+# Broken copies of the checks of tools/build-msix, tools/lib/msix.js and the manifest template (build issue 254). Each row
+# breaks one guard or one fact of the manifest, and the case named in the row must go red. The rows of the folder checks
+# that msix.js takes from portable.js are in build-portable.test.js.mutants, and the rows here break msix.js's use of them.
+# Run with a broken-copy runner that reads this table. The runner is not in this repository.
+MUTANT_TREE=../..
+MUTANT_CMD=(node --test --test-name-pattern={cases} test/tools/build-msix.test.js)
+
+M=tools/lib/msix.js
+X=tools/msix/AppxManifest.xml
+B=tools/build-msix
+
+VERSION='the manifest holds the version of package.json as x.y.z.0'
+CAPS='the manifest declares the runFullTrust capability and no other and no extension'
+FAMILY='the manifest targets Windows.Desktop alone with MinVersion 10.0.22000.0'
+NAMES='the manifest names x64 and the display name Court Bundler and the language en-SG'
+STARTS='the manifest starts Court Bundler.exe as a packaged classic app at medium integrity'
+ESCAPE='the manifest takes each identity value from its input and escapes it for XML'
+NAME_EMPTY='a --identity-name that is missing or empty or blank is refused before anything is written'
+PUB_EMPTY='a --publisher that is missing or empty or blank is refused before anything is written'
+CONTROL='an identity value that holds a line break or another control character is refused'
+UNKNOWN='an identity input the build does not know is refused'
+PACKED='the folder MakeAppx packs holds Court Bundler.exe at the pinned hash beside the manifest and every file of the app folder'
+IMAGES='each image the manifest names is in the packed folder at its size: the logo at 50 px and the tile at 150 px and the icon at 44 px'
+CALL='MakeAppx is asked to pack that folder with /h SHA256 and the package is named for the version'
+LEFT='the app folder the zip is made from is left as it was'
+PINNED='an app folder whose Court Bundler.exe is not at the pinned hash is refused'
+TAKEN='an app folder that already holds AppxManifest.xml or Assets is refused and nothing of it is overwritten'
+INSIDE='an output folder for the package inside the app folder is refused'
+FAILS='a MakeAppx that fails or cannot be started or writes no package is refused and leaves no output folder'
+HOLE='a template with a placeholder the build has no value for is refused'
+NOIMAGE='a committed image that is missing is refused'
+SDK='MakeAppx is taken from Windows SDK 10.0.26100.0 for x64 and a PC that lacks it is refused'
+CLI_NAME='tools/build-msix refuses a missing or empty --identity-name with one line'
+CLI_UNKNOWN='tools/build-msix refuses an input it does not know with one line'
+CLI_TWICE='tools/build-msix refuses an identity input given twice with one line'
+CLI_FOLDERS='tools/build-msix needs the app folder and the output folder and no third'
+CLI_EXE='tools/build-msix refuses an app folder whose exe is not the pinned one with exit 1 and one line'
+
+# The manifest.
+row M_VERSION "$VERSION" $M 'const values = { Version: `${version}.0` };' 'const values = { Version: `${version}.1` };'
+row X_CAP_ADDED "$CAPS" $X '<rescap:Capability Name="runFullTrust" />' '<rescap:Capability Name="runFullTrust" />
+    <Capability Name="internetClient" />'
+row X_CAP_VIRTUAL "$CAPS" $X '<rescap:Capability Name="runFullTrust" />' '<rescap:Capability Name="runFullTrust" />
+    <rescap:Capability Name="unvirtualizedResources" />'
+row X_CAP_GONE "$CAPS" $X '<rescap:Capability Name="runFullTrust" />' ''
+row X_EXTENSION "$CAPS" $X '</Application>' '<Extensions />
+    </Application>'
+row X_MIN "$FAMILY" $X 'MinVersion="10.0.22000.0"' 'MinVersion="10.0.19041.0"'
+row X_UNIVERSAL "$FAMILY" $X 'Name="Windows.Desktop"' 'Name="Windows.Universal"'
+row X_ARCH "$NAMES" $X 'ProcessorArchitecture="x64"' 'ProcessorArchitecture="x86"'
+row X_LANGUAGE "$NAMES" $X '<Resource Language="en-SG" />' '<Resource Language="en-US" />'
+row X_DISPLAY "$NAMES" $X '<DisplayName>Court Bundler</DisplayName>' '<DisplayName>CourtBundler</DisplayName>'
+row X_TRUST "$STARTS" $X 'uap10:TrustLevel="mediumIL"' 'uap10:TrustLevel="appContainer"'
+row X_BEHAVIOUR "$STARTS" $X 'uap10:RuntimeBehavior="packagedClassicApp"' 'uap10:RuntimeBehavior="windowsApp"'
+row M_NO_ESCAPE "$ESCAPE" $M 'return escapeXml(values[name]);' 'return values[name];'
+row M_TWO_PASSES "$ESCAPE" $M 'return template.replace(/\{\{(\w+)\}\}/g, (whole, name) => {' 'return template.replace(/\{\{Publisher\}\}/, () => escapeXml(values.Publisher)).replace(/\{\{(\w+)\}\}/g, (whole, name) => {'
+row M_HOLE "$HOLE" $M 'if (!Object.hasOwn(values, name)) refuse(' 'if (!Object.hasOwn(values, name)) return whole; if (false) refuse('
+
+# The identity inputs, each form on its own.
+row M_UNKNOWN "$UNKNOWN" $M 'if (!IDENTITY.some((input) => input.key === key)) refuse(' 'if (false) refuse('
+row M_MISSING "$NAME_EMPTY,$PUB_EMPTY" $M "if (typeof value !== 'string') refuse(\`\${option} is missing\`);" "if (value === undefined) refuse(\`\${option} is missing\`);"
+row M_EMPTY "$NAME_EMPTY,$PUB_EMPTY" $M "if (value.trim() === '') refuse(" "if (false) refuse("
+row M_BLANK "$NAME_EMPTY,$PUB_EMPTY" $M "if (value.trim() === '') refuse(" "if (value === '') refuse("
+row M_CONTROL "$CONTROL" $M 'holds a control character`);' 'holds a control character`) && 0;'
+
+# What is packed.
+row M_EXE "$PINNED,$CLI_EXE" $M 'const { exeSha256 } = checkAppFolder(from, pin, pinPath);' "const exeSha256 = hashFile(path.join(from, 'Court Bundler.exe'));"
+row M_DROPPED "$PACKED" $M "copyTree(from, stage, listTree(from, { what: 'the app folder' }));" "copyTree(from, stage, listTree(from, { what: 'the app folder' }).filter((f) => !f.endsWith('preload.js')));"
+row M_EXE_CHANGED "$PACKED" $M 'fs.writeFileSync(path.join(stage, MANIFEST), manifest);' "fs.writeFileSync(path.join(stage, MANIFEST), manifest); fs.appendFileSync(path.join(stage, 'Court Bundler.exe'), 'x');"
+row M_WRITES_SOURCE "$LEFT" $M 'fs.writeFileSync(path.join(stage, MANIFEST), manifest);' 'fs.writeFileSync(path.join(stage, MANIFEST), manifest); fs.writeFileSync(path.join(from, MANIFEST), manifest);'
+row M_IMAGE_SWAPPED "$IMAGES" $M "const IMAGES = ['StoreLogo.png', 'Square150x150Logo.png', 'Square44x44Logo.png'];" "const IMAGES = ['StoreLogo.png', 'Square44x44Logo.png'];"
+row M_NO_IMAGE "$NOIMAGE" $M 'if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) refuse(`the package needs' 'if (false) refuse(`the package needs'
+row M_TAKEN "$TAKEN" $M 'if (taken) refuse(' 'if (false) refuse('
+row M_TAKEN_CASE "$TAKEN" $M 'added.toLowerCase() === name.toLowerCase()' 'added === name'
+
+# MakeAppx.
+row M_HASH "$CALL" $M "['pack', '/h', 'SHA256'," "['pack', '/h', 'SHA512',"
+row M_STAGE_KEPT "$CALL" $M 'fs.rmSync(stage, { recursive: true });' ''
+row M_STARTED "$FAILS" $M 'if (ended.error) refuse(' 'if (false) refuse('
+row M_STATUS "$FAILS" $M 'if (ended.status !== 0) refuse(' 'if (false) refuse('
+row M_WROTE "$FAILS" $M 'if (!fs.existsSync(msixPath)) refuse(' 'if (false) refuse('
+row M_SDK_VERSION "$SDK" $M "const SDK = '10.0.26100.0';" "const SDK = '10.0.22621.0';"
+row M_SDK_ENV "$SDK" $M 'if (!programs) refuse(' 'if (false) refuse('
+row M_SDK_FILE "$SDK" $M 'if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) refuse(`MakeAppx is not at' 'if (false) refuse(`MakeAppx is not at'
+
+# The command.
+row B_UNKNOWN "$CLI_UNKNOWN" $B 'if (!input) usage(' 'if (!input) continue; if (false) usage('
+row B_TWICE "$CLI_TWICE" $B 'if (Object.hasOwn(identity, input.key)) usage(' 'if (false) usage('
+row B_NO_VALUE "$CLI_NAME" $B "if (value === undefined || value.startsWith('--')) usage(" "if (value === undefined) usage("
+row B_NOT_CHECKED "$CLI_NAME" $B '  checkIdentity(identity);' ''
+row B_FOLDERS "$CLI_FOLDERS" $B 'if (folders.length !== 2) usage(' 'if (folders.length < 2) usage('
+row B_REFUSAL "$CLI_EXE" $B '  if (!(error instanceof BuildError)) throw error;
+  console.error(' '  throw error;
+  console.error('

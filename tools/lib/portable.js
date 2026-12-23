@@ -10,7 +10,8 @@
 // needs at run time into resources/app, where Electron looks for an app, and nothing else: the zip holds
 // the app, Electron and its licence files only, and no demo (build issue 251). Then it writes
 // Court Bundler <version> Windows.zip and SHA256SUMS.txt in the output folder. Nothing is downloaded,
-// and no system zip tool is called.
+// and no system zip tool is called. The app folder can also be built with no zip, and the zip made from
+// it in a second step, so that the Store package (msix.js, build issue 254) is made from the same folder.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -240,70 +241,144 @@ function withIcon(electronExe, root) {
   }
 }
 
-// Builds the zip. electronFolder holds the hand-saved Electron zip and SHASUMS256.txt, and output a
-// folder that does not exist yet. root is the repository, and pinPath the pin the Electron zip,
-// electron.exe and the Court Bundler.exe made from it are checked against. A refusal
-// throws a BuildError, ElectronCheckError or ZipError of one line. On any error after the output
-// folder is made, the build removes it, and each folder above it that the build made for it, so
-// long as that folder is empty once what is below it is gone. Returns what it wrote, and the files
-// the require check did not read. exeSha256 is the hash of Court Bundler.exe as built, and
-// electronExeSha256 that of the electron.exe it was made from.
-function buildPortable({ electronFolder, output, root = REPO, pinPath = path.join(root, 'tools', 'electron-pin.json') }) {
+// Refused when output exists. Otherwise it makes output, with each folder above it that is missing, and returns what
+// fill(out) returns. On any error fill throws, the build removes output, and each folder above it that the build made for
+// it, so long as that folder is empty once what is below it is gone.
+function inNewFolder(output, fill) {
   const out = path.resolve(output);
   if (fs.lstatSync(out, { throwIfNoEntry: false })) refuse(`the output folder ${out} already exists. Name a new one.`);
-  const version = appVersion(root);
-  const pin = readPin(pinPath);
-
   // The first folder above out that the build makes, or undefined when out's parent was there.
   const firstMade = fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.mkdirSync(out);
   try {
-    const stage = path.join(out, 'staging');
-    const unpacked = path.join(stage, 'electron');
-    const found = checkElectron({ folder: path.resolve(electronFolder), version: pin.version, dest: unpacked, pinPath: path.join(stage, 'electron-pin.json'), icon: null });
-    if (found.zipSha256 !== pin.zipSha256) refuse(`${found.zipName} has SHA-256 ${found.zipSha256}, and the pin in ${pinPath} names ${pin.zipSha256}`);
-    for (const added of [EXE, APP]) {
-      if (fs.lstatSync(path.join(unpacked, added), { throwIfNoEntry: false })) refuse(`the Electron zip already holds ${added}, which the build adds`);
-    }
-    if (fs.lstatSync(path.join(unpacked, DEMO), { throwIfNoEntry: false })) refuse(`the Electron zip holds ${DEMO}, and no release holds a demo`);
-    // Electron's published hash is checked first, on electron.exe as it came, so a changed Electron
-    // download is refused here, before the icon is written (build issue 233, ruling 2).
-    const electronExe = fs.readFileSync(path.join(unpacked, 'electron.exe'));
-    const electronExeSha256 = sha256(electronExe);
-    if (electronExeSha256 !== pin[PINS.electron.field]) refuse(`electron.exe has SHA-256 ${electronExeSha256}, and the pin in ${pinPath} names ${pin[PINS.electron.field]} for Electron's own electron.exe`);
-    fs.renameSync(path.join(unpacked, 'electron.exe'), path.join(unpacked, EXE));
-    fs.writeFileSync(path.join(unpacked, EXE), withIcon(electronExe, root));
-    // The exe as it lies on the disk is what the zip will hold, so that is what is hashed.
-    const exeSha256 = hashFile(path.join(unpacked, EXE));
-    if (exeSha256 !== pin[PINS.built.field]) {
-      refuse(`${EXE} has SHA-256 ${exeSha256} with the icon written into it, and the pin in ${pinPath} names ${pin[PINS.built.field]} for it. If the icon or the code that writes it changed, write the pin again with: ${PIN_COMMAND}`);
-    }
-
-    const appDir = path.join(unpacked, APP);
-    copyApp(root, appDir);
-    const { problems, unread } = traceRequires(appDir);
-    if (problems.length) refuse(`${APP} fails the require check at ${problems.length} ${problems.length === 1 ? 'place' : 'places'}, the first ${problems[0]}`);
-
-    const zipPath = path.join(out, zipName(version));
-    const fd = fs.openSync(zipPath, 'wx');
-    let written;
-    try {
-      // writeFileSync on a descriptor writes the whole piece, going on after a short write.
-      written = writeZip(entriesOf(unpacked, listTree(unpacked, { what: 'the unpacked build' })), (piece) => fs.writeFileSync(fd, piece));
-    } finally {
-      fs.closeSync(fd);
-    }
-    const onDisk = fs.statSync(zipPath).size;
-    if (onDisk !== written.bytes) refuse(`the zip ${zipPath} is ${onDisk} bytes on disk, and ${written.bytes} bytes were written to it`);
-    const zipSha256 = hashFile(zipPath);
-    fs.writeFileSync(path.join(out, SUMS), `${zipSha256}  ${zipName(version)}\n`);
-    fs.rmSync(stage, { recursive: true });
-    return { zipPath, zipSha256, exeSha256, electronExeSha256, bytes: written.bytes, entries: written.entries, unread };
+    return fill(out);
   } catch (error) {
     fs.rmSync(out, { recursive: true, force: true });
     removeMadeParents(path.dirname(out), firstMade);
     throw error;
   }
+}
+
+// Court Bundler.exe's SHA-256, refused unless it is the pin's hash of the built exe.
+function checkBuiltExe(exe, pin, pinPath, more) {
+  // The exe as it lies on the disk is what the zip or the package will hold, so that is what is hashed.
+  const exeSha256 = hashFile(exe);
+  if (exeSha256 !== pin[PINS.built.field]) refuse(more(exeSha256, pin[PINS.built.field]));
+  return exeSha256;
+}
+
+// Refused unless every require of the app in appDir lands inside it. Returns the files the check did not read.
+function checkRequires(appDir) {
+  const { problems, unread } = traceRequires(appDir);
+  if (problems.length) refuse(`${APP} fails the require check at ${problems.length} ${problems.length === 1 ? 'place' : 'places'}, the first ${problems[0]}`);
+  return unread;
+}
+
+// Makes the app folder, which holds what the zip holds, inside stage, and returns it with the two exe hashes and the
+// files the require check did not read.
+function stageApp({ electronFolder, stage, root, pin, pinPath }) {
+  const unpacked = path.join(stage, 'electron');
+  const found = checkElectron({ folder: path.resolve(electronFolder), version: pin.version, dest: unpacked, pinPath: path.join(stage, 'electron-pin.json'), icon: null });
+  if (found.zipSha256 !== pin.zipSha256) refuse(`${found.zipName} has SHA-256 ${found.zipSha256}, and the pin in ${pinPath} names ${pin.zipSha256}`);
+  for (const added of [EXE, APP]) {
+    if (fs.lstatSync(path.join(unpacked, added), { throwIfNoEntry: false })) refuse(`the Electron zip already holds ${added}, which the build adds`);
+  }
+  if (fs.lstatSync(path.join(unpacked, DEMO), { throwIfNoEntry: false })) refuse(`the Electron zip holds ${DEMO}, and no release holds a demo`);
+  // Electron's published hash is checked first, on electron.exe as it came, so a changed Electron
+  // download is refused here, before the icon is written (build issue 233, ruling 2).
+  const electronExe = fs.readFileSync(path.join(unpacked, 'electron.exe'));
+  const electronExeSha256 = sha256(electronExe);
+  if (electronExeSha256 !== pin[PINS.electron.field]) refuse(`electron.exe has SHA-256 ${electronExeSha256}, and the pin in ${pinPath} names ${pin[PINS.electron.field]} for Electron's own electron.exe`);
+  fs.renameSync(path.join(unpacked, 'electron.exe'), path.join(unpacked, EXE));
+  fs.writeFileSync(path.join(unpacked, EXE), withIcon(electronExe, root));
+  const exeSha256 = checkBuiltExe(path.join(unpacked, EXE), pin, pinPath, (actual, pinned) => `${EXE} has SHA-256 ${actual} with the icon written into it, and the pin in ${pinPath} names ${pinned} for it. If the icon or the code that writes it changed, write the pin again with: ${PIN_COMMAND}`);
+
+  const appDir = path.join(unpacked, APP);
+  copyApp(root, appDir);
+  return { folder: unpacked, exeSha256, electronExeSha256, unread: checkRequires(appDir) };
+}
+
+// An app folder that a later step is to zip or pack, which some earlier run made. Refused unless its Court Bundler.exe is
+// at the pinned hash, it holds no demo and the app in resources/app passes the require check.
+function checkAppFolder(folder, pin, pinPath) {
+  const exe = path.join(folder, EXE);
+  if (!fs.lstatSync(exe, { throwIfNoEntry: false })?.isFile()) refuse(`the app folder ${folder} holds no ${EXE}`);
+  const exeSha256 = checkBuiltExe(exe, pin, pinPath, (actual, pinned) => `${EXE} has SHA-256 ${actual}, and the pin in ${pinPath} names ${pinned} for it`);
+  if (fs.lstatSync(path.join(folder, DEMO), { throwIfNoEntry: false })) refuse(`the app folder ${folder} holds ${DEMO}, and no release holds a demo`);
+  return { exeSha256, unread: checkRequires(path.join(folder, APP)) };
+}
+
+// The app folder that a later step is to read, refused unless it is a folder and the output folder is outside it.
+function appFolderFor(folder, output) {
+  const from = path.resolve(folder);
+  if (!fs.statSync(from, { throwIfNoEntry: false })?.isDirectory()) refuse(`the app folder ${from} is not a folder`);
+  const out = path.resolve(output);
+  if (out === from || out.startsWith(`${from}${path.sep}`)) refuse(`the output folder ${out} lies inside the app folder`);
+  return from;
+}
+
+// Writes Court Bundler <version> Windows.zip of the folder, and SHA256SUMS.txt, into the folder out.
+function zipInto(folder, out, version) {
+  const zipPath = path.join(out, zipName(version));
+  const fd = fs.openSync(zipPath, 'wx');
+  let written;
+  try {
+    // writeFileSync on a descriptor writes the whole piece, going on after a short write.
+    written = writeZip(entriesOf(folder, listTree(folder, { what: 'the unpacked build' })), (piece) => fs.writeFileSync(fd, piece));
+  } finally {
+    fs.closeSync(fd);
+  }
+  const onDisk = fs.statSync(zipPath).size;
+  if (onDisk !== written.bytes) refuse(`the zip ${zipPath} is ${onDisk} bytes on disk, and ${written.bytes} bytes were written to it`);
+  const zipSha256 = hashFile(zipPath);
+  fs.writeFileSync(path.join(out, SUMS), `${zipSha256}  ${zipName(version)}\n`);
+  return { zipPath, zipSha256, bytes: written.bytes, entries: written.entries };
+}
+
+// The build in one, and in two steps so that the Store package is made from the folder the zip is made from (build issue
+// 254). electronFolder holds the hand-saved Electron zip and SHASUMS256.txt, and output a folder that does not exist yet.
+// root is the repository, and pinPath the pin the Electron zip, electron.exe and the Court Bundler.exe made from it are
+// checked against. A refusal throws a BuildError, ElectronCheckError or ZipError of one line, and leaves no output folder.
+// exeSha256 is the hash of Court Bundler.exe as built, and electronExeSha256 that of the electron.exe it was made from.
+
+// Builds the zip. Returns what it wrote, and the files the require check did not read.
+function buildPortable({ electronFolder, output, root = REPO, pinPath = path.join(root, 'tools', 'electron-pin.json') }) {
+  return inNewFolder(output, (out) => {
+    const version = appVersion(root);
+    const pin = readPin(pinPath);
+    const stage = path.join(out, 'staging');
+    const made = stageApp({ electronFolder, stage, root, pin, pinPath });
+    const zip = zipInto(made.folder, out, version);
+    fs.rmSync(stage, { recursive: true });
+    return { ...zip, exeSha256: made.exeSha256, electronExeSha256: made.electronExeSha256, unread: made.unread };
+  });
+}
+
+// Builds the app folder at output and no zip.
+function buildAppFolder({ electronFolder, output, root = REPO, pinPath = path.join(root, 'tools', 'electron-pin.json') }) {
+  return inNewFolder(output, (out) => {
+    const pin = readPin(pinPath);
+    // Electron is unpacked beside output and then moved to it, so that no name in Electron's zip meets the staging folder.
+    const stage = fs.mkdtempSync(path.join(path.dirname(out), '.build-portable-'));
+    try {
+      const made = stageApp({ electronFolder, stage, root, pin, pinPath });
+      fs.rmdirSync(out);
+      fs.renameSync(made.folder, out);
+      return { ...made, folder: out };
+    } finally {
+      fs.rmSync(stage, { recursive: true, force: true });
+    }
+  });
+}
+
+// Writes the zip and SHA256SUMS.txt into output from an app folder that buildAppFolder made.
+function zipAppFolder({ folder, output, root = REPO, pinPath = path.join(root, 'tools', 'electron-pin.json') }) {
+  const from = appFolderFor(folder, output);
+  return inNewFolder(output, (out) => {
+    const version = appVersion(root);
+    const { exeSha256, unread } = checkAppFolder(from, readPin(pinPath), pinPath);
+    return { ...zipInto(from, out, version), exeSha256, unread };
+  });
 }
 
 // Removes dir and each folder above it up to firstMade, the folders the build made above the
@@ -321,4 +396,4 @@ function removeMadeParents(dir, firstMade) {
   }
 }
 
-module.exports = { APP_FILES, ENTRY_POINTS, EXE, DEMO, BuildError, zipName, buildPortable, traceRequires };
+module.exports = { APP_FILES, ENTRY_POINTS, EXE, DEMO, BuildError, zipName, buildPortable, buildAppFolder, zipAppFolder, traceRequires, appVersion, readPin, listTree, copyTree, inNewFolder, checkAppFolder, appFolderFor, hashFile };
