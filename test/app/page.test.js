@@ -97,12 +97,12 @@ test('the rail is one list of the seven screens in order: six buttons each with 
   assert.ok(page.indexOf('</header>') < page.indexOf('<nav') && page.indexOf('</nav>') < page.indexOf('<main'));
 });
 
-test('the top bar holds the wordmark, the tagline and the release marker word for word, and the marker names the version of the package', () => {
+test('the top bar holds the wordmark and the tagline and the release marker word for word and the marker holds no version of its own', () => {
   const header = part('header');
   assert.match(header, /<h1>Court Bundler<\/h1>/);
   assert.equal(textOf('tagline', header), 'free, open-source and offline court bundles for Singapore litigation');
-  assert.equal(textOf('release-marker', header), 'Public preview 0.1.0');
-  assert.equal(textOf('release-marker', header), `Public preview ${JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version}`);
+  // The page's script adds the version of package.json (top-bar.test.js).
+  assert.equal(textOf('release-marker', header), 'Public preview');
   // The note the demo build showed is gone (build issue 193).
   assert.doesNotMatch(page, /Demo build|Not ready for live use/);
 });

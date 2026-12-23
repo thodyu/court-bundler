@@ -32,6 +32,10 @@ const START = {
   disabled: new Set(TAGS.filter((m) => /\sdisabled(?=[\s>])/.test(m[0])).map((m) => m[1])),
 };
 
+// The release marker's own words, which the script adds the version to. It is
+// the one element whose words the stand-in starts with.
+const MARKER = /<p id="release-marker">([^<]*)<\/p>/.exec(HTML)[1];
+
 class Element {
   constructor(page, id, tag) {
     this.page = page;
@@ -52,7 +56,7 @@ class Element {
     this.value = '';
     this.disabled = START.disabled.has(id);
     this.selected = false;
-    this.text = '';
+    this.text = id === 'release-marker' ? MARKER : '';
   }
 
   get textContent() {
