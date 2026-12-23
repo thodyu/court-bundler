@@ -29,6 +29,7 @@ const { DEMO } = require('./portable');
 const CHECKSUM_PASSES = matches(PINS.built);
 // The release marker the top bar shows on every screen, and the plain notice of the Matter
 // screen, the screen the app opens on (build issue 201, spec section 12), from app/renderer/index.html.
+// The page's script adds the marker's version (app.js).
 const releaseMarker = (version) => `Public preview ${version}`;
 const PLAIN_NOTICE =
   'Court Bundler is a free tool, not legal advice. Check every bundle, exhibit set and date before you file. It has no tie to the Singapore courts or the judiciary. The deadline proposer is in demo mode until a lawyer at your firm confirms its rules.';

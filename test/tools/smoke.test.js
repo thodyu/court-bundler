@@ -220,10 +220,10 @@ test('an empty reading, no reading and a reading of the wrong kind are problems,
   assert.ok(smoke.blockedProblems({}).length === 2);
 });
 
-test("the words the driver expects are in the app's own files: the panel's pass words, the release marker, the plain notice, the status lines, the banner's declaration and the two windows' addresses", () => {
+test("the words the driver expects are in the app's own files: the panel's pass words, the plain notice, the status lines, the banner's declaration and the two windows' addresses", () => {
   // The smoke test starts the built Court Bundler.exe, so the pass words are those of the built exe's pinned hash (build issue 233).
   assert.equal(smoke.CHECKSUM_PASSES, 'matches the pinned hash of Court Bundler.exe');
-  assert.ok(read('app/renderer/index.html').includes(`<p id="release-marker">${smoke.releaseMarker(EXPECT.appVersion)}</p>`));
+  // The release marker's words are held to the page's in test/app/top-bar.test.js, since the page's script adds the version.
   assert.equal(smoke.releaseMarker('0.1.0'), 'Public preview 0.1.0');
   assert.ok(read('app/renderer/index.html').includes(`<p id="plain-notice">${smoke.PLAIN_NOTICE}</p>`));
   assert.ok(read('docs/spec.md').includes(`"${smoke.PLAIN_NOTICE}"`), 'the plain notice of spec section 12');

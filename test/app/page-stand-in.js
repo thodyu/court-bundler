@@ -2,10 +2,10 @@
 
 // A stand-in for the app's page, for tests in Node of what only the page's
 // script does after load (app-page.test.js, check-page.test.js,
-// deadlines-page.test.js and working-page.test.js). The script
+// deadlines-page.test.js, working-page.test.js and top-bar.test.js). The script
 // (app/renderer/app.js) runs against a document that holds the ids of
-// index.html and nothing else, and a preload API that answers each call and
-// writes down what it was asked.
+// index.html and, of its words, the release marker's alone, and a preload API
+// that answers each call and writes down what it was asked.
 //
 // The stand-in does not draw, lay out or move focus as Chromium does, so what
 // it cannot tell, such as contrast, what Tab reaches and whether the focus
@@ -32,6 +32,10 @@ const START = {
   disabled: new Set(TAGS.filter((m) => /\sdisabled(?=[\s>])/.test(m[0])).map((m) => m[1])),
 };
 
+// The release marker's own words, which the script adds the version to. It is
+// the one element whose words the stand-in starts with.
+const MARKER = /<p id="release-marker">([^<]*)<\/p>/.exec(HTML)[1];
+
 class Element {
   constructor(page, id, tag) {
     this.page = page;
@@ -52,7 +56,7 @@ class Element {
     this.value = '';
     this.disabled = START.disabled.has(id);
     this.selected = false;
-    this.text = '';
+    this.text = id === 'release-marker' ? MARKER : '';
   }
 
   get textContent() {

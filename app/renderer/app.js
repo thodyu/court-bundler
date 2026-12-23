@@ -211,6 +211,9 @@ async function readFacts(reuseHashes) {
     return false;
   }
   state.facts = r.value;
+  // The top bar's version (build issue 256). The page holds "Public preview"
+  // alone, so facts with no version leave it naming none.
+  if (r.value.versions.app) $('release-marker').textContent = `Public preview ${r.value.versions.app}`;
   panelScreen.done(r.value);
   showMatter();
   return true;

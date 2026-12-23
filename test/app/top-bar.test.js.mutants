@@ -1,0 +1,39 @@
+# Broken copies for test/app/top-bar.test.js (build issue 256): the top bar shows "Public preview" with the version
+# app/main/shell.js reads from package.json, carried by the data panel's facts, and "Public preview" alone before the facts
+# arrive, when their read is refused and when they give no version. Its words are the Windows smoke driver's
+# (tools/lib/smoke.js). Each row breaks the app or the driver in one way, and the case named in the row must go red.
+# Run with a broken-copy runner that reads this table. The runner is not in this repository.
+MUTANT_TREE=../..
+MUTANT_CMD=(node --test --test-name-pattern={cases} test/app/top-bar.test.js)
+
+A=app/renderer/app.js
+H=app/renderer/index.html
+S=app/main/shell.js
+
+FOLLOWS='the top bar shows the version the main process reads from package.json and "Public preview" alone before it arrives'
+REFUSED='the top bar stays "Public preview" when the read of the facts is refused'
+NONE='the top bar stays "Public preview" when the facts give no version'
+NULL='the top bar stays "Public preview" when the facts give a null version'
+EMPTY='the top bar stays "Public preview" when the facts give an empty version'
+
+# The version on its way: the main process gives a typed one, and the page's script writes none.
+row M_MAIN_TYPED "$FOLLOWS" $S 'appVersion: version, electronVersion' "appVersion: '0.1.0', electronVersion"
+row M_NOT_ADDED "$FOLLOWS" $A 'textContent = `Public preview ${r.value.versions.app}`;' "textContent = 'Public preview';"
+
+# A version typed into the page, or written by the script before the facts arrive.
+row M_PAGE_TYPED "$FOLLOWS,$REFUSED,$NONE,$NULL,$EMPTY" $H '>Public preview</p>' '>Public preview 0.1.0</p>'
+row M_EARLY "$FOLLOWS" $A 'showCheckForm(views.checkForm(null, null));' "showCheckForm(views.checkForm(null, null));
+\$('release-marker').textContent = 'Public preview 0.1.0';"
+
+# A version written for a refused read.
+row M_REFUSED "$REFUSED" $A 'panelScreen.failed(why);' "panelScreen.failed(why);
+    \$('release-marker').textContent = 'Public preview 0.1.0';"
+
+# The guard on facts with no version: left out, then letting through one form and no other.
+row M_UNGUARDED "$NONE,$NULL,$EMPTY" $A 'if (r.value.versions.app) ' ''
+row M_LETS_ABSENT "$NONE" $A 'if (r.value.versions.app) ' 'if (r.value.versions.app || r.value.versions.app === undefined) '
+row M_LETS_NULL "$NULL" $A 'if (r.value.versions.app) ' 'if (r.value.versions.app || r.value.versions.app === null) '
+row M_LETS_EMPTY "$EMPTY" $A 'if (r.value.versions.app) ' "if (r.value.versions.app || r.value.versions.app === '') "
+
+# The driver's words for a version, held to the page's.
+row M_DRIVER_WORDS "$FOLLOWS" tools/lib/smoke.js 'const releaseMarker = (version) => `Public preview ${version}`;' 'const releaseMarker = (version) => `Preview ${version}`;'

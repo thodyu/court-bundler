@@ -1,10 +1,11 @@
 'use strict';
 
 // The page's script (app/renderer/app.js) run in Node against the stand-in page
-// of page-stand-in.js: a document that holds the ids of index.html and nothing
-// else, and a preload API that answers each call and writes down what it was
-// asked. It holds what only the script does after load, which the Windows
-// screen run (screens-electron.test.js) is the other reader of:
+// of page-stand-in.js: a document that holds the ids of index.html and, of its
+// words, the release marker's alone, and a preload API that answers each call
+// and writes down what it was asked. It holds what only the script does after
+// load, which the Windows screen run (screens-electron.test.js) is the other
+// reader of:
 //
 // - Opening the Matter screen from the rail reads the facts again, so its count
 //   of outputs is the folder's now (build issue 201's review, F1), and leaves the status

@@ -1,7 +1,8 @@
-# Broken copies of the check build issue 206 added to test/app/page.test.js (ruling 1): the top bar shows the mark of
+# Broken copies of two checks of test/app/page.test.js. The first is build issue 206's (ruling 1): the top bar shows the mark of
 # docs/logo/mark-bar.svg before the wordmark, path for path at its own size, hidden from a screen reader, filled in ink and
 # the panel's white by their tokens, and no other rule names the mark or sets a fill or a stroke. Each row breaks the page, a stylesheet or a token in
-# one way, and the test named in the row must go red. The page's other cases are older than this table and have no rows.
+# one way, and the test named in the row must go red. The second is build issue 256's: the page's release marker holds no
+# version of its own. The page's other cases are older than this table and have no rows.
 # Run with a broken-copy runner that reads this table. The runner is not in this repository.
 MUTANT_TREE=../..
 MUTANT_CMD=(node --test --test-name-pattern={cases} test/app/page.test.js)
@@ -10,6 +11,10 @@ H=app/renderer/index.html
 C=app/renderer/style.css
 
 MARK='the top bar shows the mark of docs/logo/mark-bar.svg before the wordmark with its paths filled in ink and white only'
+
+# A version typed into the release marker.
+BAR='the top bar holds the wordmark and the tagline and the release marker word for word and the marker holds no version of its own'
+row V_TYPED "$BAR" $H '>Public preview</p>' '>Public preview 0.1.0</p>'
 
 # The drawing in the page.
 row M_ID "$MARK" $H '<svg id="logo-mark" class="mark"' '<svg id="logo-mark" class="logo"'
