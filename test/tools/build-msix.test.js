@@ -93,8 +93,15 @@ function built(t, options, identity) {
   return manifestOf(fake);
 }
 
-test('the manifest holds the version of package.json as x.y.z.0', (t) => {
-  assert.equal(built(t, { version: '2.3.4' }).one('Identity').attrs.Version, '2.3.4.0');
+// Ruling 11 of build issue 254: the first section of a package version cannot be 0, so the Store's is the app's plus 1.
+test('the manifest holds the version of package.json with 1 added to its first part and .0 at the end', (t) => {
+  for (const [app, store] of [['0.1.0', '1.1.0.0'], ['0.2.0', '1.2.0.0'], ['1.0.0', '2.0.0.0'], ['2.3.4', '3.3.4.0']]) {
+    const s = setup(t, { version: app });
+    const fake = standIn(s);
+    const result = build(s, fake);
+    assert.equal(manifestOf(fake).one('Identity').attrs.Version, store, `the manifest's version for ${app}`);
+    assert.equal(result.version, store, `the version the build reports for ${app}`);
+  }
 });
 
 test('a package.json version that is not x.y.z is refused for the package', (t) => {

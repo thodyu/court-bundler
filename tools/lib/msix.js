@@ -34,6 +34,14 @@ const refuse = (message) => {
 
 const msixName = (version) => `Court Bundler ${version} Windows.msix`;
 
+// The Store package's version for the app's version x.y.z, as the manifest holds it: (x+1).y.z.0. Microsoft's package
+// rules say the first section of a Windows 10 or 11 package version cannot be 0. The package's file name and everything
+// else keep the app's own version.
+function storeVersion(version) {
+  const [major, minor, patch] = version.split('.');
+  return `${Number(major) + 1}.${minor}.${patch}.0`;
+}
+
 // Refused unless identity holds each input as text with something in it and no control character, and nothing else.
 function checkIdentity(identity) {
   for (const key of Object.keys(identity)) {
@@ -84,7 +92,7 @@ function buildMsix({ folder, output, identity, root = REPO, pinPath = path.join(
   const version = appVersion(root);
   const pin = readPin(pinPath);
   const from = appFolderFor(folder, output);
-  const values = { Version: `${version}.0` };
+  const values = { Version: storeVersion(version) };
   for (const { key, placeholder } of IDENTITY) values[placeholder] = identity[key];
   const manifest = fillManifest(fs.readFileSync(needed(root, TEMPLATE), 'utf8'), values);
   const images = IMAGES.map((name) => [name, needed(root, `${SOURCE}/${ASSETS}/${name}`)]);

@@ -3,9 +3,9 @@
 
 // Builds the Store package of build issue 254, Court Bundler <version> Windows.msix, from the app folder that
 // tools/build-portable --folder-only made, which is the folder the portable zip is made from (tools/lib/msix.js). It
-// writes AppxManifest.xml from tools/msix/AppxManifest.xml with the version of package.json as x.y.z.0 and the three
-// identity values it is given, and packs with MakeAppx of the Windows SDK 10.0.26100.0, with /h SHA256. It is for
-// Windows. The package is not signed, and nothing is downloaded.
+// writes AppxManifest.xml from tools/msix/AppxManifest.xml with the three identity values it is given and, for the
+// x.y.z of package.json, the version (x+1).y.z.0, and packs with MakeAppx of the Windows SDK 10.0.26100.0, with
+// /h SHA256. It is for Windows. The package is not signed, and nothing is downloaded.
 //
 // Usage: node tools/build-msix <app folder> <output folder> --identity-name <Package/Identity/Name> --publisher <Publisher> --publisher-display-name <PublisherDisplayName>
 //
